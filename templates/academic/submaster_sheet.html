@@ -1,0 +1,1106 @@
+{% extends 'base.html' %}
+
+{% block title %}قائمة درجات السعي Submaster | {{ stage.name }} | {{ subject.name }}{% endblock %}
+
+{% block content %}
+<style>
+/* 1. إخفاء أسهم زيادة ونقصان الأرقام (Spinners) في كافة حقول الدرجات */
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+input[type=number] {
+    -moz-appearance: textfield;
+}
+
+/* 2. تحسين مظهر الخلايا المقفلة */
+.grade-input-locked {
+    background-color: #f8fafc !important;
+    color: #64748b !important;
+    cursor: not-allowed !important;
+    border-color: #e2e8f0 !important;
+    user-select: none;
+}
+
+/* 3. تأثير الخلية النشطة عند التنقل بالأسهم كبرنامج Excel */
+.grade-cell-input:focus {
+    box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.5) !important;
+    border-color: #0d9488 !important;
+    outline: none;
+}
+</style>
+
+<div class="space-y-6">
+
+    <!-- شريط المرشحات واختيار المادة والمرحلة مع إدارة المواد السريعة -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4 no-print">
+        <form method="GET" class="flex flex-wrap items-center gap-3">
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">المرحلة الدراسية:</label>
+                <select name="stage_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for s in stages %}
+                    <option value="{{ s.id }}" {% if s.id == stage.id %}selected{% endif %}>{{ s.program.department.name }} - {{ s.name }} ({{ s.program.name }} · {{ s.effective_system_display }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">المادة الدراسية:</label>
+                <select name="subject_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for sb in subjects %}
+                    <option value="{{ sb.id }}" {% if sb.id == subject.id %}selected{% endif %}>{{ sb.name }} ({{ sb.units }} وحدات){% if sb.has_practical %} [نظري+عملي]{% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">العام الدراسي:</label>
+                <select name="academic_year_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for y in academic_years %}
+                    <option value="{{ y.id }}" {% if y.id == year.id %}selected{% endif %}>{{ y.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- البحث السريع باسم الطالب -->
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">البحث في الشيت:</label>
+                <input type="text" id="liveSearchInput" oninput="filterSubmasterTable(this)" placeholder="🔍 بحث بالاسم..." 
+                       class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none w-40">
+            </div>
+        </form>
+
+        <div class="flex items-center flex-wrap gap-2">
+            <!-- زر إدارة وتعديل المواد بمرونة -->
+            <button type="button" onclick="openSubjectModal()"
+                    class="px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
+                <span>⚡ إضافة / تعديل المواد</span>
+            </button>
+
+            <!-- زر استيراد الدرجات من Excel -->
+            <button type="button" onclick="document.getElementById('importGradesModal').classList.remove('hidden')"
+                    class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
+                <span>📥 استيراد الدرجات Excel</span>
+            </button>
+
+            <!-- زر تنزيل القالب الرسمي -->
+            {% if stage and subject %}
+            <a href="{% url 'download_excel_template' 'submaster' %}?stage_id={{ stage.id }}&subject_id={{ subject.id }}{% if subject.semester %}&semester_id={{ subject.semester.id }}{% endif %}"
+               class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition flex items-center gap-1.5 shadow-sm"
+               title="تنزيل قالب رصد درجات مادة {{ subject.name }} الرسمي المقفل والمؤمن">
+                <span>📊 تنزيل قالب ({{ subject.name }})</span>
+            </a>
+            {% endif %}
+
+            <!-- زر الطباعة الرسمية -->
+            <a href="?stage_id={{ stage.id }}&subject_id={{ subject.id }}&academic_year_id={{ year.id }}&print=1" target="_blank"
+               class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition flex items-center gap-1.5 shadow">
+                <span>🖨️ طباعة الشيت</span>
+            </a>
+        </div>
+    </div>
+
+    {% if not subject %}
+    <div class="bg-amber-50 p-8 rounded-2xl border border-amber-200 text-center text-amber-800">
+        <p class="font-bold text-base mb-3">لا توجد مواد دراسية مسجلة في هذه المرحلة حتى الآن.</p>
+        <button type="button" onclick="openSubjectModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow">
+            ➕ إضافة أول مادة دراسية الآن
+        </button>
+    </div>
+    {% else %}
+
+    <!-- استمارة حفظ وإدخال الدرجات -->
+    <form method="POST" id="submasterForm">
+        {% csrf_token %}
+        <input type="hidden" name="action" id="actionField" value="save_all">
+        <input type="hidden" name="stage_id" value="{{ stage.id }}">
+        <input type="hidden" name="subject_id" value="{{ subject.id }}">
+        <input type="hidden" name="academic_year_id" value="{{ year.id }}">
+
+        <!-- ترويسة شيت السعي كما في النموذج العراقي المرفق -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 overflow-hidden">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6 pb-6 border-b border-slate-200 text-sm">
+                <!-- أزرار الحساب في اليسار كما في الصورة -->
+                <div class="flex flex-col gap-2 justify-center">
+                    <button type="button" onclick="calculateStep4FinalMerit()"
+                            class="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl font-bold border border-emerald-300 shadow-sm transition flex items-center justify-center gap-2">
+                        <span>⚡ احتساب الشيت كاملاً وتحديث الاستحقاق</span>
+                    </button>
+                    <div class="text-[11px] text-slate-500 text-center font-medium">
+                        * يتم تحديث الدرجات تلقائياً عند النقر على خطوات الاحتساب
+                    </div>
+                </div>
+
+                <!-- بيانات المادة والوحدات في الوسط -->
+                <div class="space-y-1.5 flex flex-col justify-center text-right">
+                    <p class="font-black text-slate-900 text-base">المادة: <span class="text-brand-700">{{ subject.name }}</span></p>
+                    <p class="font-bold text-slate-700">المرحلة : <span class="text-slate-900">{{ stage.name }}</span></p>
+                    <p class="font-bold text-slate-700">عدد الوحدات: <span class="text-slate-900">{{ subject.units }}</span></p>
+                    <p class="text-xs text-slate-500">نوع المادة: {% if subject.has_practical %}نظري + عملي (سعي 40 / نهائي 60){% else %}نظري فقط (سعي 40 / نهائي 60){% endif %}</p>
+                </div>
+
+                <!-- هوية الكلية والقسم والدراسة في اليمين -->
+                <div class="text-right space-y-1.5 flex flex-col justify-center">
+                    <h2 class="text-lg font-black text-slate-900">{{ profile.college_name }}</h2>
+                    <p class="font-bold text-slate-700">قسم: {{ stage.program.department.name }}</p>
+                    <p class="font-bold text-slate-700">{{ profile.study_title_format }}</p>
+                    <h3 class="font-black text-slate-800 text-sm mt-1">قائمة درجات السعي Submaster (العام: {{ year.name }})</h3>
+                </div>
+            </div>
+
+            <!-- شريط الأمان وقفل تعديل الدرجات -->
+            <div id="securityLockBanner" class="p-3.5 rounded-2xl border mb-5 flex flex-wrap items-center justify-between gap-3 shadow-sm transition-all duration-300 {% if is_unlocked %}bg-emerald-50/90 border-emerald-300 text-emerald-950{% else %}bg-amber-50/90 border-amber-300 text-amber-950{% endif %}">
+                <div class="flex items-center gap-3">
+                    <span id="lockBadgeIcon" class="w-10 h-10 rounded-xl flex items-center justify-center text-xl font-bold shadow-sm {% if is_unlocked %}bg-emerald-600 text-white{% else %}bg-amber-500 text-white{% endif %}">
+                        {% if is_unlocked %}🔓{% else %}🔒{% endif %}
+                    </span>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h4 id="lockBadgeTitle" class="font-black text-xs sm:text-sm">
+                                {% if is_unlocked %}وضع تعديل الدرجات مفعّل ومفتوح للأستاذ / إدارة الكلية{% else %}شيت الدرجات محمي ومقفل ضد التعديل (وضع الأمان){% endif %}
+                            </h4>
+                            <span id="lockStatusPill" class="px-2.5 py-0.5 rounded-full text-[10px] font-black {% if is_unlocked %}bg-emerald-200 text-emerald-900{% else %}bg-amber-200 text-amber-950{% endif %}">
+                                {% if is_unlocked %}مفتوح للتعديل{% else %}مقفل ومحمي{% endif %}
+                            </span>
+                        </div>
+                        <p id="lockBadgeDesc" class="text-[11px] text-slate-600 font-medium mt-0.5">
+                            {% if is_unlocked %}يمكنك الآن تعديل حقول الدرجات، واستخدام مفاتيح الأسهم (↑ ↓ → ←) للتنقل بين الخلايا كبرنامج Excel، واحتساب الشيت وحفظه.{% else %}لحماية السجلات والدرجات الرسمية، يُرجى إدخال رمز الحساب (كلمة المرور) لفك القفل والبدء بالتعديل.{% endif %}
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btnToggleLock" onclick="handleLockToggle()" 
+                            class="px-4 py-2 rounded-xl text-xs font-black shadow transition flex items-center gap-1.5 {% if is_unlocked %}bg-slate-800 hover:bg-slate-900 text-white{% else %}bg-amber-600 hover:bg-amber-700 text-white ring-2 ring-amber-400/50{% endif %}">
+                        <span id="btnToggleLockText">{% if is_unlocked %}🔒 قفل الشيت الآن للأمان{% else %}🔑 فك قفل تعديل الدرجات (إدخال الرمز){% endif %}</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- شريط أدوات الاحتساب والحفظ -->
+            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 mb-6 flex flex-wrap items-center justify-between gap-3 shadow-inner">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-black text-slate-800">النظام الدراسي المعتمد للمرحلة:</span>
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-black {% if system_type == 'BOLOGNA' %}bg-purple-100 text-purple-800{% elif system_type == 'ANNUAL' %}bg-amber-100 text-amber-800{% elif system_type == 'COURSES' %}bg-teal-100 text-teal-800{% else %}bg-blue-100 text-blue-800{% endif %}">
+                        {{ system_display }}
+                    </span>
+                    {% if system_type == 'BOLOGNA' %}
+                    <span class="text-[11px] text-slate-500 font-medium hidden sm:inline">(التكويني ≤ 40 · منتصف الفصل ≤ 10 · النهائي ≤ 50)</span>
+                    {% elif system_type == 'COURSES' %}
+                    <span class="text-[11px] text-slate-500 font-medium hidden sm:inline">(سعي + نهائي بدون دور ثاني)</span>
+                    {% else %}
+                    <span class="text-[11px] text-slate-500 font-medium hidden sm:inline">(سعي + دور أول + دور ثاني)</span>
+                    {% endif %}
+                </div>
+                <div class="flex items-center flex-wrap gap-2">
+                    <button type="button" id="btnCalcAll" onclick="calculateClientSideAll()"
+                            class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow transition flex items-center gap-1.5">
+                        <span>⚡ احتساب النتائج الآن</span>
+                    </button>
+
+                    <!-- زر الحفظ الدائم المباشر -->
+                    <button type="submit" id="btnSaveSubmaster"
+                            class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow transition flex items-center gap-1.5">
+                        <span>💾 حفظ الشيت الآن</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- جدول قائمة درجات السعي المتكيف حسب النظام الدراسي -->
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                {% if system_type == 'BOLOGNA' %}
+                <table class="w-full text-center border-collapse text-xs bg-white" id="submasterTable" data-system="BOLOGNA">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                            <th class="p-3 text-right min-w-[210px] border-l border-slate-200">اسم الطالب</th>
+                            <th class="p-3 w-24 border-l border-slate-200">حالة الطالب</th>
+                            <th class="p-3 w-28 border-l border-slate-200">التقييم<br>التكويني (40)</th>
+                            <th class="p-3 w-28 border-l border-slate-200">اختبار منتصف<br>الفصل (10)</th>
+                            <th class="p-3 w-28 border-l border-slate-200">الاختبار العملي<br>النهائي</th>
+                            <th class="p-3 w-28 border-l border-slate-200">الاختبار النظري<br>النهائي</th>
+                            <th class="p-3 w-28 border-l border-slate-200">نتيجة الاختبار<br>النهائي (50)</th>
+                            <th class="p-3 w-28 border-l border-slate-200">النتيجة<br>النهائية (100)</th>
+                            <th class="p-3 w-28 border-l border-slate-200">درجات<br>المعالجة</th>
+                            <th class="p-3 w-28 border-l border-slate-200">النتيجة النهائية<br>بعد المعالجة</th>
+                            <th class="p-3 w-28 border-l border-slate-200">حالة<br>الحضور</th>
+                            <th class="p-3 w-24">حالة<br>الدرجة</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 font-medium">
+                        {% for r in rows %}
+                        <tr class="hover:bg-slate-50/80 transition grade-row" data-enrollment-id="{{ r.enrollment.id }}">
+                            <td class="p-3 text-right border-l border-slate-200 whitespace-nowrap">
+                                <input type="hidden" name="enrollment_ids" value="{{ r.enrollment.id }}">
+                                <a href="{% url 'student_result_card_view' r.enrollment.id %}" target="_blank" class="font-bold text-slate-900 hover:text-brand-600 transition block" title="عرض النتيجة الفردية">
+                                    {{ r.student.full_name }}
+                                </a>
+                                <span class="text-[11px] text-slate-400 font-mono block mt-0.5" dir="ltr">#{{ r.student.student_id }}</span>
+                            </td>
+                            <td class="p-2.5 border-l border-slate-200">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold {% if r.student.status == 'ACTIVE' %}bg-emerald-50 text-emerald-700{% elif r.student.status == 'DEFERRED' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+                                    {{ r.student.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="p-2 border-l border-slate-200">
+                                <input type="number" step="0.5" min="0" max="40"
+                                       name="cw_theory_{{ r.enrollment.id }}"
+                                       value="{{ r.cw_theory_val }}"
+                                       placeholder="-"
+                                       class="w-20 text-center py-1.5 px-1 rounded-lg border border-slate-200 font-bold text-slate-800 focus:bg-teal-50 focus:border-teal-500 focus:outline-none input-cw-th grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}"
+                                       {% if not is_unlocked %}readonly data-locked="true"{% endif %}
+                                       oninput="recalcRow(this)">
+                            </td>
+                            <td class="p-2 border-l border-slate-200">
+                                <input type="number" step="0.5" min="0" max="10"
+                                       name="midterm_exam_{{ r.enrollment.id }}"
+                                       value="{{ r.midterm_val }}"
+                                       placeholder="-"
+                                       class="w-20 text-center py-1.5 px-1 rounded-lg border border-slate-200 font-bold text-slate-800 focus:bg-teal-50 focus:border-teal-500 focus:outline-none input-midterm grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}"
+                                       {% if not is_unlocked %}readonly data-locked="true"{% endif %}
+                                       oninput="recalcRow(this)">
+                            </td>
+                            <td class="p-2 border-l border-slate-200">
+                                {% if subject.has_practical %}
+                                <input type="number" step="0.5" min="0" max="50"
+                                       name="r1_practical_{{ r.enrollment.id }}"
+                                       value="{{ r.r1_practical_val }}"
+                                       placeholder="-"
+                                       class="w-20 text-center py-1.5 px-1 rounded-lg border border-slate-200 font-bold text-slate-800 focus:bg-blue-50 focus:border-blue-500 focus:outline-none input-r1-pr grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}"
+                                       {% if not is_unlocked %}readonly data-locked="true"{% endif %}
+                                       oninput="recalcRow(this)">
+                                {% else %}
+                                <span class="text-slate-400 font-bold">-</span>
+                                {% endif %}
+                            </td>
+                            <td class="p-2 border-l border-slate-200">
+                                <input type="number" step="0.5" min="0" max="50"
+                                       name="r1_theory_{{ r.enrollment.id }}"
+                                       value="{{ r.r1_theory_val }}"
+                                       placeholder="-"
+                                       class="w-20 text-center py-1.5 px-1 rounded-lg border border-slate-200 font-bold text-slate-800 focus:bg-blue-50 focus:border-blue-500 focus:outline-none input-r1-th grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}"
+                                       {% if not is_unlocked %}readonly data-locked="true"{% endif %}
+                                       oninput="recalcRow(this)">
+                            </td>
+                            <td class="p-2 border-l border-slate-200 font-bold text-slate-800 cell-r1-total">
+                                {% if r.record.round1_exam_total is not None %}{{ r.record.round1_exam_total|floatformat:"-1" }}{% else %}-{% endif %}
+                            </td>
+                            <td class="p-2 border-l border-slate-200 font-bold text-slate-900 cell-before-dec">
+                                {% if r.record.grade_before_decision is not None %}{{ r.record.grade_before_decision|floatformat:"-1" }}{% else %}-{% endif %}
+                            </td>
+                            <td class="p-2 border-l border-slate-200">
+                                <input type="number" step="0.5" min="0" max="10"
+                                       name="decision_applied_{{ r.enrollment.id }}"
+                                       value="{{ r.decision_val }}"
+                                       class="w-16 text-center py-1.5 px-1 rounded-lg border border-slate-200 font-bold text-slate-800 focus:bg-amber-50 focus:border-amber-500 focus:outline-none input-decision grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}"
+                                       {% if not is_unlocked %}readonly data-locked="true"{% endif %}
+                                       oninput="recalcRow(this)">
+                            </td>
+                            <td class="p-2 border-l border-slate-200 font-black text-sm text-slate-900 cell-final-merit">
+                                {% if r.record.effective_final_grade is not None %}{{ r.record.effective_final_grade|floatformat:"-1" }}{% else %}-{% endif %}
+                            </td>
+                            <td class="p-2 border-l border-slate-200">
+                                <select name="attendance_status_{{ r.enrollment.id }}"
+                                        class="py-1 px-2 rounded-lg border border-slate-200 text-xs font-bold bg-white focus:outline-none focus:border-teal-500 select-attendance {% if r.attendance_status == 'ABSENT' %}text-rose-700 bg-rose-50 border-rose-200{% else %}text-slate-700{% endif %} {% if not is_unlocked %}pointer-events-none grade-input-locked{% endif %}"
+                                        onchange="this.classList.toggle('text-rose-700', this.value==='ABSENT'); this.classList.toggle('bg-rose-50', this.value==='ABSENT'); this.classList.toggle('border-rose-200', this.value==='ABSENT'); this.classList.toggle('text-slate-700', this.value!=='ABSENT');">
+                                    <option value="PRESENT" {% if r.attendance_status != 'ABSENT' %}selected{% endif %}>حاضر</option>
+                                    <option value="ABSENT" {% if r.attendance_status == 'ABSENT' %}selected{% endif %}>غائب</option>
+                                </select>
+                            </td>
+                            <td class="p-2 cell-grade-status">
+                                {% if r.record.effective_final_grade is not None %}
+                                    {% if r.record.is_passed %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700">ناجح</span>
+                                    {% else %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700">راسب</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-slate-400 font-bold">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="12" class="py-12 text-center text-slate-400 font-bold text-sm">
+                                لا يوجد طلاب مسجلون في هذه المرحلة والعام الدراسي حتى الآن.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <!-- النظام السنوي / الفصلي / المقررات -->
+                <table class="w-full text-center border-collapse border border-slate-300 text-xs bg-white" id="submasterTable" data-system="{{ system_type }}">
+                    <thead>
+                        <tr class="bg-slate-200 text-slate-900 font-black">
+                            <th rowspan="2" class="border border-slate-300 p-2 w-8">ت</th>
+                            <th rowspan="2" class="border border-slate-300 p-2 min-w-[200px] text-right">اسم الطالب</th>
+                            <th colspan="3" class="border border-slate-300 p-1.5 bg-teal-50 text-teal-900">درجة السعي</th>
+                            <th colspan="3" class="border border-slate-300 p-1.5 bg-blue-50 text-blue-900">{% if system_type == 'COURSES' %}الاختبار النهائي{% else %}الدور الأول{% endif %}</th>
+                            {% if system_type != 'COURSES' %}
+                            <th rowspan="2" class="border border-slate-300 p-2 bg-blue-100 font-black text-blue-950 w-16">درجة الدور الأول</th>
+                            <th colspan="3" class="border border-slate-300 p-1.5 bg-amber-50 text-amber-900">الدور الثاني</th>
+                            {% endif %}
+                            <th rowspan="2" class="border border-slate-300 p-2 bg-emerald-100 font-black text-emerald-950 w-20">الدرجة النهائية</th>
+                            <th rowspan="2" class="border border-slate-300 p-2 w-24">حالة الحضور</th>
+                            <th rowspan="2" class="border border-slate-300 p-2 w-20">حالة الدرجة</th>
+                            <th rowspan="2" class="border border-slate-300 p-2 w-28">الملاحظات</th>
+                        </tr>
+                        <tr class="bg-slate-100 text-slate-800 font-bold">
+                            <th class="border border-slate-300 p-1 w-14 bg-teal-50/50">نظري</th>
+                            <th class="border border-slate-300 p-1 w-14 bg-teal-50/50">عملي</th>
+                            <th class="border border-slate-300 p-1 w-16 bg-teal-100 font-black text-teal-950">المجموع</th>
+                            <th class="border border-slate-300 p-1 w-14 bg-blue-50/50">نظري</th>
+                            <th class="border border-slate-300 p-1 w-14 bg-blue-50/50">عملي</th>
+                            <th class="border border-slate-300 p-1 w-16 bg-blue-100 font-black text-blue-950">المجموع</th>
+                            {% if system_type != 'COURSES' %}
+                            <th class="border border-slate-300 p-1 w-14 bg-amber-50/50">نظري</th>
+                            <th class="border border-slate-300 p-1 w-14 bg-amber-50/50">عملي</th>
+                            <th class="border border-slate-300 p-1 w-16 bg-amber-100 font-black text-amber-950">المجموع</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 font-medium">
+                        {% for r in rows %}
+                        <tr class="hover:bg-slate-50 transition grade-row" data-enrollment-id="{{ r.enrollment.id }}">
+                            <td class="border border-slate-300 p-2 font-bold">{{ r.index }}</td>
+                            <td class="border border-slate-300 p-2 text-right font-bold text-slate-900 whitespace-nowrap">
+                                <input type="hidden" name="enrollment_ids" value="{{ r.enrollment.id }}">
+                                <a href="{% url 'student_result_card_view' r.enrollment.id %}" target="_blank" class="hover:text-brand-600 transition block" title="عرض النتيجة الفردية">
+                                    {{ r.student.full_name }}
+                                </a>
+                                <span class="text-[10px] text-slate-400 font-mono" dir="ltr">#{{ r.student.student_id }}</span>
+                            </td>
+                            <td class="border border-slate-300 p-1">
+                                <input type="number" step="0.5" min="0" max="100" name="cw_theory_{{ r.enrollment.id }}" value="{{ r.cw_theory_val }}"
+                                       class="w-full text-center py-1.5 px-0.5 rounded border border-slate-300 font-bold focus:bg-teal-50 focus:outline-none input-cw-th grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}"
+                                       {% if not is_unlocked %}readonly data-locked="true"{% endif %} oninput="recalcRow(this)">
+                            </td>
+                            <td class="border border-slate-300 p-1">
+                                <input type="number" step="0.5" min="0" max="100" name="cw_practical_{{ r.enrollment.id }}" value="{{ r.cw_practical_val }}"
+                                       {% if not subject.has_practical %}placeholder="-" readonly class="w-full text-center py-1.5 px-0.5 rounded border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"{% else %}class="w-full text-center py-1.5 px-0.5 rounded border border-slate-300 font-bold focus:bg-teal-50 focus:outline-none input-cw-pr grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}" {% if not is_unlocked %}readonly data-locked="true"{% endif %}{% endif %} oninput="recalcRow(this)">
+                            </td>
+                            <td class="border border-slate-300 p-1 font-black text-teal-800 bg-teal-50/50 cell-cw-total">
+                                {{ r.record.coursework_total|default:"-" }}
+                            </td>
+                            <td class="border border-slate-300 p-1">
+                                <input type="number" step="0.5" min="0" max="100" name="r1_theory_{{ r.enrollment.id }}" value="{{ r.r1_theory_val }}"
+                                       class="w-full text-center py-1.5 px-0.5 rounded border border-slate-300 font-bold focus:bg-blue-50 focus:outline-none input-r1-th grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}"
+                                       {% if not is_unlocked %}readonly data-locked="true"{% endif %} oninput="recalcRow(this)">
+                            </td>
+                            <td class="border border-slate-300 p-1">
+                                <input type="number" step="0.5" min="0" max="100" name="r1_practical_{{ r.enrollment.id }}" value="{{ r.r1_practical_val }}"
+                                       {% if not subject.has_practical %}placeholder="-" readonly class="w-full text-center py-1.5 px-0.5 rounded border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"{% else %}class="w-full text-center py-1.5 px-0.5 rounded border border-slate-300 font-bold focus:bg-blue-50 focus:outline-none input-r1-pr grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}" {% if not is_unlocked %}readonly data-locked="true"{% endif %}{% endif %} oninput="recalcRow(this)">
+                            </td>
+                            <td class="border border-slate-300 p-1 font-black text-blue-800 bg-blue-50/50 cell-r1-total">
+                                {{ r.record.round1_exam_total|default:"-" }}
+                            </td>
+                            {% if system_type != 'COURSES' %}
+                            <td class="border border-slate-300 p-1 font-black text-sm bg-blue-100/80 text-blue-950 cell-r1-final">
+                                {{ r.record.round1_final_grade|default:"-" }}
+                            </td>
+                            <td class="border border-slate-300 p-1">
+                                <input type="number" step="0.5" min="0" max="100" name="r2_theory_{{ r.enrollment.id }}" value="{{ r.r2_theory_val }}"
+                                       class="w-full text-center py-1.5 px-0.5 rounded border border-slate-300 font-bold focus:bg-amber-50 focus:outline-none input-r2-th grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}"
+                                       {% if not is_unlocked %}readonly data-locked="true"{% endif %} oninput="recalcRow(this)">
+                            </td>
+                            <td class="border border-slate-300 p-1">
+                                <input type="number" step="0.5" min="0" max="100" name="r2_practical_{{ r.enrollment.id }}" value="{{ r.r2_practical_val }}"
+                                       {% if not subject.has_practical %}placeholder="-" readonly class="w-full text-center py-1.5 px-0.5 rounded border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"{% else %}class="w-full text-center py-1.5 px-0.5 rounded border border-slate-300 font-bold focus:bg-amber-50 focus:outline-none input-r2-pr grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}" {% if not is_unlocked %}readonly data-locked="true"{% endif %}{% endif %} oninput="recalcRow(this)">
+                            </td>
+                            <td class="border border-slate-300 p-1 font-black text-amber-800 bg-amber-50/50 cell-r2-total">
+                                {{ r.record.round2_exam_total|default:"-" }}
+                            </td>
+                            {% endif %}
+                            <td class="border border-slate-300 p-1 font-black text-sm cell-final-merit {% if r.record.effective_final_grade is not None and r.record.effective_final_grade >= 50 %}bg-emerald-100 text-emerald-950{% elif r.record.effective_final_grade is not None %}bg-rose-100 text-rose-900{% else %}bg-slate-100 text-slate-400{% endif %}">
+                                {{ r.record.effective_final_grade|default:"-" }}
+                            </td>
+                            <td class="border border-slate-300 p-1">
+                                <select name="attendance_status_{{ r.enrollment.id }}"
+                                        class="py-1 px-1.5 rounded border border-slate-300 text-xs font-bold bg-white select-attendance {% if r.attendance_status == 'ABSENT' %}text-rose-700 bg-rose-50{% else %}text-slate-700{% endif %} {% if not is_unlocked %}pointer-events-none grade-input-locked{% endif %}">
+                                    <option value="PRESENT" {% if r.attendance_status != 'ABSENT' %}selected{% endif %}>حاضر</option>
+                                    <option value="ABSENT" {% if r.attendance_status == 'ABSENT' %}selected{% endif %}>غائب</option>
+                                </select>
+                            </td>
+                            <td class="border border-slate-300 p-1 cell-grade-status">
+                                {% if r.record.effective_final_grade is not None %}
+                                    {% if r.record.is_passed %}
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-700">ناجح</span>
+                                    {% else %}
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-rose-50 text-rose-700">راسب</span>
+                                    {% endif %}
+                                {% else %}-{% endif %}
+                            </td>
+                            <td class="border border-slate-300 p-1">
+                                <input type="text" name="notes_{{ r.enrollment.id }}" value="{{ r.record.notes|default:'' }}" placeholder="ملاحظات..."
+                                       class="w-full text-right py-1.5 px-2 rounded border border-slate-300 text-xs focus:bg-white focus:outline-none grade-cell-input {% if not is_unlocked %}grade-input-locked{% endif %}"
+                                       {% if not is_unlocked %}readonly data-locked="true"{% endif %}>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="16" class="py-12 text-center text-slate-400 font-bold text-sm">
+                                لا يوجد طلاب مسجلون في هذه المرحلة والعام الدراسي حتى الآن.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+            </div>
+
+            <!-- زر الحفظ الدائم -->
+            {% if rows %}
+            <div class="mt-6 flex flex-wrap justify-between items-center gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div class="text-xs text-slate-600 font-medium">
+                    💡 <span class="font-bold">ملاحظة هامة:</span> عند الضغط على زر الحفظ، يتم تخزين الدرجات في قاعدة بيانات الكلية، وحساب درجات الماستر شيت ومعدل المرحلة وتحديث الترتيب تلقائياً.
+                </div>
+                <button type="submit" 
+                        class="px-8 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-95 text-white font-black text-sm shadow-lg shadow-teal-700/20 transition flex items-center gap-2">
+                    <span>💾 حفظ الدرجات في قاعدة البيانات واحتساب النتائج فوراً</span>
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </form>
+    {% endif %}
+
+</div>
+
+<!-- نافذة Modal لإدارة المواد الدراسية بمرونة فائقة -->
+<div id="subjectModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 text-right space-y-5 animate-in fade-in duration-200">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 class="font-black text-slate-900 text-base flex items-center gap-2">
+                <span>📚 إدارة وتعديل المواد الدراسية بمرونة</span>
+            </h3>
+            <button type="button" onclick="closeSubjectModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        </div>
+
+        <!-- تبويبات: إضافة مادة جديدة أو تعديل المادة الحالية -->
+        <div class="space-y-4">
+            <!-- إضافة مادة جديدة -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <h4 class="font-bold text-slate-900 text-xs">➕ إضافة مادة دراسية جديدة للمرحلة ({{ stage.name }}):</h4>
+                <form method="POST" action="{% url 'quick_subject_action' %}" class="space-y-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_subject">
+                    <input type="hidden" name="stage_id" value="{{ stage.id }}">
+                    <input type="hidden" name="redirect_url" value="{{ request.get_full_path }}">
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">اسم المادة:</label>
+                            <input type="text" name="name" required placeholder="مثال: بحوث العمليات" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">عدد الوحدات:</label>
+                            <input type="number" name="units" value="2" min="1" max="10" required class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="has_pr_new" name="has_practical" class="rounded text-brand-600">
+                        <label for="has_pr_new" class="text-xs font-bold text-slate-700">تتضمن جزء عملي (نظري + عملي)</label>
+                    </div>
+
+                    <button type="submit" class="w-full py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-bold text-xs shadow transition">
+                        حفظ وإضافة المادة للشيت فوراً
+                    </button>
+                </form>
+            </div>
+
+            <!-- تعديل المادة الحالية المحددة -->
+            {% if subject %}
+            <div class="p-4 rounded-xl bg-amber-50/50 border border-amber-200 space-y-3">
+                <h4 class="font-bold text-amber-900 text-xs">✏️ تعديل المادة الحالية ({{ subject.name }}):</h4>
+                <form method="POST" action="{% url 'quick_subject_action' %}" class="space-y-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="edit_subject">
+                    <input type="hidden" name="subject_id" value="{{ subject.id }}">
+                    <input type="hidden" name="redirect_url" value="{{ request.get_full_path }}">
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">اسم المادة:</label>
+                            <input type="text" name="name" value="{{ subject.name }}" required class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">عدد الوحدات:</label>
+                            <input type="number" name="units" value="{{ subject.units }}" min="1" max="10" required class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="has_pr_edit" name="has_practical" {% if subject.has_practical %}checked{% endif %} class="rounded text-brand-600">
+                        <label for="has_pr_edit" class="text-xs font-bold text-slate-700">تتضمن جزء عملي</label>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="submit" class="flex-1 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs shadow transition">
+                            حفظ التعديلات وتحديث المعدلات
+                        </button>
+                    </div>
+                </form>
+
+                <!-- حذف المادة -->
+                <form method="POST" action="{% url 'quick_subject_action' %}" onsubmit="return confirm('هل أنت متأكد من حذف هذه المادة؟ سيتم إزالتها من الشيت وإعادة حساب المعدلات.');" class="pt-2 border-t border-amber-200">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_subject">
+                    <input type="hidden" name="subject_id" value="{{ subject.id }}">
+                    <input type="hidden" name="redirect_url" value="{{ request.path }}?stage_id={{ stage.id }}&academic_year_id={{ year.id }}">
+                    <button type="submit" class="w-full py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg font-bold text-[11px] transition">
+                        🗑️ حذف هذه المادة
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function openSubjectModal() {
+        document.getElementById('subjectModal').classList.remove('hidden');
+    }
+    function closeSubjectModal() {
+        document.getElementById('subjectModal').classList.add('hidden');
+    }
+
+    // وظيفة إظهار إشعارات ورسائل تفاعلية للمستخدم عند الضغط على أزرار المراحل
+    function showToast(message, type = 'info') {
+        let toast = document.getElementById('stepToast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'stepToast';
+            toast.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl font-black text-xs flex items-center gap-3 transition-all duration-300 pointer-events-auto border';
+            document.body.appendChild(toast);
+        }
+        
+        if (type === 'success') {
+            toast.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl font-black text-xs flex items-center gap-3 transition-all duration-300 pointer-events-auto border bg-emerald-900 text-emerald-100 border-emerald-500 animate-in fade-in slide-in-from-top-4';
+        } else if (type === 'warning') {
+            toast.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl font-black text-xs flex items-center gap-3 transition-all duration-300 pointer-events-auto border bg-amber-900 text-amber-100 border-amber-500 animate-in fade-in slide-in-from-top-4';
+        } else if (type === 'error') {
+            toast.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl font-black text-xs flex items-center gap-3 transition-all duration-300 pointer-events-auto border bg-rose-900 text-rose-100 border-rose-500 animate-in fade-in slide-in-from-top-4';
+        } else {
+            toast.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl font-black text-xs flex items-center gap-3 transition-all duration-300 pointer-events-auto border bg-slate-900 text-slate-100 border-slate-700 animate-in fade-in slide-in-from-top-4';
+        }
+
+        toast.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="text-white/60 hover:text-white mr-2 text-sm font-bold">&times;</button>`;
+        
+        clearTimeout(window._toastTimeout);
+        window._toastTimeout = setTimeout(() => {
+            if (toast && toast.parentElement) toast.remove();
+        }, 5000);
+    }
+
+    // دالة احتساب الحقول الحية عند كتابة الدرجة مع منع تجاوز الحدود القصوى
+    function clampInput(el, maxVal) {
+        if (!el || el.value === '') return null;
+        let v = parseFloat(el.value);
+        if (isNaN(v)) return null;
+        if (v < 0) { v = 0; el.value = 0; }
+        if (v > maxVal) {
+            v = maxVal;
+            el.value = maxVal;
+            showToast(`⚠️ الحد الأقصى لهذا الحقل هو ${maxVal} درجة ولا يقبل الزيادة.`, 'warning');
+        }
+        return v;
+    }
+
+    function recalcRow(inputElem) {
+        const table = document.getElementById('submasterTable');
+        const systemType = table ? (table.getAttribute('data-system') || 'SEMESTER') : 'SEMESTER';
+        const row = inputElem.closest('.grade-row');
+        if (!row) return;
+
+        if (systemType === 'BOLOGNA') {
+            const cwTh = clampInput(row.querySelector('.input-cw-th'), 40);
+            const mid = clampInput(row.querySelector('.input-midterm'), 10);
+            const r1Pr = clampInput(row.querySelector('.input-r1-pr'), 50);
+            const r1Th = clampInput(row.querySelector('.input-r1-th'), 50);
+            const dec = clampInput(row.querySelector('.input-decision'), 10) || 0;
+
+            let cwTotal = (cwTh !== null || mid !== null) ? Math.round(((cwTh || 0) + (mid || 0)) * 10) / 10 : null;
+            let r1Total = null;
+            if (r1Th !== null || r1Pr !== null) {
+                r1Total = Math.min(50, Math.round(((r1Th || 0) + (r1Pr || 0)) * 10) / 10);
+                row.querySelector('.cell-r1-total').innerText = r1Total;
+            } else {
+                row.querySelector('.cell-r1-total').innerText = '-';
+            }
+
+            let beforeDec = (cwTotal !== null || r1Total !== null) ? Math.round((cwTotal || 0) + (r1Total || 0)) : null;
+            row.querySelector('.cell-before-dec').innerText = beforeDec !== null ? beforeDec : '-';
+
+            const meritCell = row.querySelector('.cell-final-merit');
+            const statusCell = row.querySelector('.cell-grade-status');
+            if (beforeDec !== null) {
+                const afterDec = Math.round(beforeDec + dec);
+                if (meritCell) meritCell.innerText = afterDec;
+                if (statusCell) {
+                    statusCell.innerHTML = afterDec >= 50
+                        ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700">ناجح</span>'
+                        : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700">راسب</span>';
+                }
+            } else {
+                if (meritCell) meritCell.innerText = '-';
+                if (statusCell) statusCell.innerHTML = '<span class="text-slate-400 font-bold">-</span>';
+            }
+        } else {
+            // النظام السنوي / الفصلي / المقررات
+            const cwTh = clampInput(row.querySelector('.input-cw-th'), 100);
+            const cwPr = clampInput(row.querySelector('.input-cw-pr'), 100);
+            let cwTotal = null;
+            if (cwTh !== null || cwPr !== null) {
+                cwTotal = Math.round(((cwTh || 0) + (cwPr || 0)) * 10) / 10;
+                const cwCell = row.querySelector('.cell-cw-total');
+                if (cwCell) cwCell.innerText = cwTotal;
+            }
+
+            const r1Th = clampInput(row.querySelector('.input-r1-th'), 100);
+            const r1Pr = clampInput(row.querySelector('.input-r1-pr'), 100);
+            let r1Final = null;
+            if (r1Th !== null || r1Pr !== null) {
+                const r1Total = Math.round(((r1Th || 0) + (r1Pr || 0)) * 10) / 10;
+                const r1TotCell = row.querySelector('.cell-r1-total');
+                if (r1TotCell) r1TotCell.innerText = r1Total;
+                if (cwTotal !== null) {
+                    r1Final = Math.round(cwTotal + r1Total);
+                    const r1FinCell = row.querySelector('.cell-r1-final');
+                    if (r1FinCell) r1FinCell.innerText = r1Final;
+                }
+            }
+
+            const r2Th = clampInput(row.querySelector('.input-r2-th'), 100);
+            const r2Pr = clampInput(row.querySelector('.input-r2-pr'), 100);
+            let r2Final = null;
+            if (r2Th !== null || r2Pr !== null) {
+                const r2Total = Math.round(((r2Th || 0) + (r2Pr || 0)) * 10) / 10;
+                const r2TotCell = row.querySelector('.cell-r2-total');
+                if (r2TotCell) r2TotCell.innerText = r2Total;
+                if (cwTotal !== null) r2Final = Math.round(cwTotal + r2Total);
+            }
+
+            let finalMerit = null;
+            if (r1Final !== null && r1Final >= 50) finalMerit = r1Final;
+            else if (r2Final !== null) finalMerit = r2Final;
+            else if (r1Final !== null) finalMerit = r1Final;
+            else if (cwTotal !== null) finalMerit = Math.round(cwTotal);
+
+            const meritCell = row.querySelector('.cell-final-merit');
+            const statusCell = row.querySelector('.cell-grade-status');
+            if (finalMerit !== null) {
+                if (meritCell) meritCell.innerText = finalMerit;
+                if (statusCell) {
+                    statusCell.innerHTML = finalMerit >= 50
+                        ? '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-700">ناجح</span>'
+                        : '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-rose-50 text-rose-700">راسب</span>';
+                }
+            }
+        }
+    }
+
+    function calculateClientSideAll() {
+        if (!checkLockedBeforeAction()) return;
+        const rows = document.querySelectorAll('.grade-row');
+        rows.forEach(row => {
+            const firstInput = row.querySelector('.input-cw-th');
+            if (firstInput) recalcRow(firstInput);
+        });
+        showToast('✅ تم احتساب النتائج النهائية لجميع الطلبة بنجاح. اضغط على [💾 حفظ الشيت الآن] للحفظ الدائم.', 'success');
+    }
+
+    function filterSubmasterTable(input) {
+        const query = input.value.trim().toLowerCase();
+        const rows = document.querySelectorAll('#submasterTable tbody .grade-row');
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            if (text.includes(query)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+
+    // ==============================================================
+    // 🔐 إدارة أمان قفل وفك قفل تعديل الدرجات برمز الحساب
+    // ==============================================================
+    let isUnlocked = {% if is_unlocked %}true{% else %}false{% endif %};
+
+    function checkLockedBeforeAction() {
+        if (!isUnlocked) {
+            showToast('🔒 تعديل الشيت مقفل للأمان. يُرجى فك القفل بإدخال رمز الحساب أولاً.', 'warning');
+            openSecurityModal();
+            return false;
+        }
+        return true;
+    }
+
+    function handleLockToggle() {
+        if (isUnlocked) {
+            lockSheet();
+        } else {
+            openSecurityModal();
+        }
+    }
+
+    function openSecurityModal() {
+        const modal = document.getElementById('securityUnlockModal');
+        const pwdInput = document.getElementById('securityPasswordInput');
+        const errorDiv = document.getElementById('securityPasswordError');
+        if (pwdInput) pwdInput.value = '';
+        if (errorDiv) errorDiv.classList.add('hidden');
+        if (modal) modal.classList.remove('hidden');
+        setTimeout(() => {
+            if (pwdInput) pwdInput.focus();
+        }, 150);
+    }
+
+    function closeSecurityModal() {
+        const modal = document.getElementById('securityUnlockModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function togglePasswordVisibility() {
+        const pwdInput = document.getElementById('securityPasswordInput');
+        if (pwdInput) {
+            pwdInput.type = pwdInput.type === 'password' ? 'text' : 'password';
+        }
+    }
+
+    async function submitSecurityUnlock(e) {
+        if (e) e.preventDefault();
+        const pwdInput = document.getElementById('securityPasswordInput');
+        const pwd = pwdInput ? pwdInput.value.trim() : '';
+        const errorDiv = document.getElementById('securityPasswordError');
+        const errorText = document.getElementById('securityPasswordErrorText');
+        const btn = document.getElementById('btnSubmitUnlock');
+
+        if (!pwd) {
+            if (errorText) errorText.innerText = 'يرجى إدخال كلمة المرور.';
+            if (errorDiv) errorDiv.classList.remove('hidden');
+            return;
+        }
+
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳</span> جاري التحقق...';
+        }
+
+        try {
+            const resp = await fetch("{% url 'verify_security_password' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ action: 'unlock', password: pwd })
+            });
+
+            const data = await resp.json();
+            if (resp.ok && data.success) {
+                isUnlocked = true;
+                closeSecurityModal();
+                updateLockUI(true);
+                showToast('🎉 تم التحقق بنجاح! تم فك قفل تعديل الدرجات.', 'success');
+            } else {
+                if (errorText) errorText.innerText = data.error || 'رمز الحساب غير صحيح.';
+                if (errorDiv) errorDiv.classList.remove('hidden');
+                if (pwdInput) pwdInput.focus();
+            }
+        } catch (err) {
+            if (errorText) errorText.innerText = 'تعذر الاتصال بالخادم، يرجى المحاولة ثانية.';
+            if (errorDiv) errorDiv.classList.remove('hidden');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<span>🔓</span> فك القفل والسماح بالتعديل';
+            }
+        }
+    }
+
+    async function lockSheet() {
+        try {
+            await fetch("{% url 'verify_security_password' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ action: 'lock' })
+            });
+        } catch (e) {
+            console.error(e);
+        }
+        isUnlocked = false;
+        updateLockUI(false);
+        showToast('🔒 تم قفل شيت الدرجات للأمان.', 'info');
+    }
+
+    function updateLockUI(unlocked) {
+        const banner = document.getElementById('securityLockBanner');
+        const badgeIcon = document.getElementById('lockBadgeIcon');
+        const badgeTitle = document.getElementById('lockBadgeTitle');
+        const statusPill = document.getElementById('lockStatusPill');
+        const badgeDesc = document.getElementById('lockBadgeDesc');
+        const btnToggle = document.getElementById('btnToggleLock');
+        const btnToggleText = document.getElementById('btnToggleLockText');
+
+        if (unlocked) {
+            if (banner) banner.className = 'p-3.5 rounded-2xl border mb-5 flex flex-wrap items-center justify-between gap-3 shadow-sm transition-all duration-300 bg-emerald-50/90 border-emerald-300 text-emerald-950';
+            if (badgeIcon) {
+                badgeIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-xl font-bold shadow-sm bg-emerald-600 text-white';
+                badgeIcon.innerText = '🔓';
+            }
+            if (badgeTitle) badgeTitle.innerText = 'وضع تعديل الدرجات مفعّل ومفتوح للأستاذ / إدارة الكلية';
+            if (statusPill) {
+                statusPill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-200 text-emerald-900';
+                statusPill.innerText = 'مفتوح للتعديل';
+            }
+            if (badgeDesc) badgeDesc.innerText = 'يمكنك الآن تعديل حقول الدرجات، واستخدام مفاتيح الأسهم (↑ ↓ → ←) للتنقل بين الخلايا كبرنامج Excel، واحتساب الشيت وحفظه.';
+            if (btnToggle) btnToggle.className = 'px-4 py-2 rounded-xl text-xs font-black shadow transition flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white';
+            if (btnToggleText) btnToggleText.innerText = '🔒 قفل الشيت الآن للأمان';
+
+            // إتاحة الحقول للكتابة
+            document.querySelectorAll('#submasterTable input.grade-cell-input').forEach(input => {
+                if (input.placeholder !== '-' || input.classList.contains('input-cw-th') || input.classList.contains('input-midterm') || input.classList.contains('input-r1-th') || input.classList.contains('input-r1-pr') || input.classList.contains('input-decision')) {
+                    input.removeAttribute('readonly');
+                    input.removeAttribute('data-locked');
+                    input.classList.remove('grade-input-locked');
+                }
+            });
+            document.querySelectorAll('#submasterTable select.select-attendance').forEach(sel => {
+                sel.classList.remove('pointer-events-none', 'grade-input-locked');
+            });
+        } else {
+            if (banner) banner.className = 'p-3.5 rounded-2xl border mb-5 flex flex-wrap items-center justify-between gap-3 shadow-sm transition-all duration-300 bg-amber-50/90 border-amber-300 text-amber-950';
+            if (badgeIcon) {
+                badgeIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-xl font-bold shadow-sm bg-amber-500 text-white';
+                badgeIcon.innerText = '🔒';
+            }
+            if (badgeTitle) badgeTitle.innerText = 'شيت الدرجات محمي ومقفل ضد التعديل (وضع الأمان)';
+            if (statusPill) {
+                statusPill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-200 text-amber-950';
+                statusPill.innerText = 'مقفل ومحمي';
+            }
+            if (badgeDesc) badgeDesc.innerText = 'لحماية السجلات والدرجات الرسمية، يُرجى إدخال رمز الحساب (كلمة المرور) لفك القفل والبدء بالتعديل.';
+            if (btnToggle) btnToggle.className = 'px-4 py-2 rounded-xl text-xs font-black shadow transition flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white ring-2 ring-amber-400/50';
+            if (btnToggleText) btnToggleText.innerText = '🔑 فك قفل تعديل الدرجات (إدخال الرمز)';
+
+            // قفل الحقول
+            document.querySelectorAll('#submasterTable input.grade-cell-input').forEach(input => {
+                input.setAttribute('readonly', 'true');
+                input.setAttribute('data-locked', 'true');
+                input.classList.add('grade-input-locked');
+            });
+            document.querySelectorAll('#submasterTable select.select-attendance').forEach(sel => {
+                sel.classList.add('pointer-events-none', 'grade-input-locked');
+            });
+        }
+    }
+
+    // منع حفظ الاستمارة إذا كان الشيت مقفلاً
+    const submasterForm = document.getElementById('submasterForm');
+    if (submasterForm) {
+        submasterForm.addEventListener('submit', function(e) {
+            if (!checkLockedBeforeAction()) {
+                e.preventDefault();
+            }
+        });
+    }
+
+    // تنبيه المستخدم عند النقر على أي حقل وهو مقفل
+    document.addEventListener('click', function(e) {
+        if (e.target && e.target.matches('#submasterTable input[data-locked="true"]')) {
+            showToast('🔒 شيت الدرجات مقفل ومحمي للأمان. يرجى إدخال رمز الحساب لفك القفل والتعديل.', 'warning');
+            openSecurityModal();
+        }
+    });
+
+    // ==============================================================
+    // ⌨️ التنقل الاحترافي بمفاتيح الأسهم (↑ ↓ → ←) و Enter كبرنامج Excel
+    // ==============================================================
+    document.addEventListener('keydown', function(e) {
+        const target = e.target;
+        if (!target || !target.matches('#submasterTable input.grade-cell-input')) return;
+
+        const key = e.key;
+        if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(key)) return;
+
+        // إذا كان مقفلاً لا نقوم بالتنقل البرمجي
+        if (!isUnlocked) return;
+
+        const currentTr = target.closest('tr.grade-row');
+        if (!currentTr) return;
+
+        const tbody = currentTr.closest('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr.grade-row:not([style*="display: none"])'));
+        const currentRowIndex = rows.indexOf(currentTr);
+        if (currentRowIndex === -1) return;
+
+        // الخلايا القابلة للكتابة في الصف الحالي
+        const rowInputs = Array.from(currentTr.querySelectorAll('input.grade-cell-input:not([type="hidden"]):not([readonly]):not([disabled])'));
+        const currentColIndex = rowInputs.indexOf(target);
+
+        let nextInput = null;
+
+        if (key === 'ArrowDown' || key === 'Enter') {
+            e.preventDefault();
+            if (currentRowIndex + 1 < rows.length) {
+                const nextRow = rows[currentRowIndex + 1];
+                const nextRowInputs = Array.from(nextRow.querySelectorAll('input.grade-cell-input:not([type="hidden"]):not([readonly]):not([disabled])'));
+                if (nextRowInputs[currentColIndex]) {
+                    nextInput = nextRowInputs[currentColIndex];
+                } else if (nextRowInputs.length > 0) {
+                    nextInput = nextRowInputs[Math.min(currentColIndex, nextRowInputs.length - 1)];
+                }
+            }
+        } else if (key === 'ArrowUp') {
+            e.preventDefault();
+            if (currentRowIndex - 1 >= 0) {
+                const prevRow = rows[currentRowIndex - 1];
+                const prevRowInputs = Array.from(prevRow.querySelectorAll('input.grade-cell-input:not([type="hidden"]):not([readonly]):not([disabled])'));
+                if (prevRowInputs[currentColIndex]) {
+                    nextInput = prevRowInputs[currentColIndex];
+                } else if (prevRowInputs.length > 0) {
+                    nextInput = prevRowInputs[Math.min(currentColIndex, prevRowInputs.length - 1)];
+                }
+            }
+        } else if (key === 'ArrowLeft') {
+            // في الواجهة العربية RTL: السهم الأيسر ينقل للخلية التالية يساراً (نحو الدرجة التالية)
+            if (target.type === 'number' || target.selectionEnd === target.value.length) {
+                e.preventDefault();
+                if (currentColIndex + 1 < rowInputs.length) {
+                    nextInput = rowInputs[currentColIndex + 1];
+                } else if (currentRowIndex + 1 < rows.length) {
+                    const nextRow = rows[currentRowIndex + 1];
+                    const nextRowInputs = Array.from(nextRow.querySelectorAll('input.grade-cell-input:not([type="hidden"]):not([readonly]):not([disabled])'));
+                    if (nextRowInputs.length > 0) nextInput = nextRowInputs[0];
+                }
+            }
+        } else if (key === 'ArrowRight') {
+            // السهم الأيمن ينقل للخلية السابقة يميناً
+            if (target.type === 'number' || target.selectionStart === 0) {
+                e.preventDefault();
+                if (currentColIndex - 1 >= 0) {
+                    nextInput = rowInputs[currentColIndex - 1];
+                } else if (currentRowIndex - 1 >= 0) {
+                    const prevRow = rows[currentRowIndex - 1];
+                    const prevRowInputs = Array.from(prevRow.querySelectorAll('input.grade-cell-input:not([type="hidden"]):not([readonly]):not([disabled])'));
+                    if (prevRowInputs.length > 0) nextInput = prevRowInputs[prevRowInputs.length - 1];
+                }
+            }
+        }
+
+        if (nextInput) {
+            nextInput.focus();
+            if (typeof nextInput.select === 'function') {
+                nextInput.select();
+            }
+        }
+    });
+
+    // تحديد محتوى الرقم تلقائياً عند النقر أو التركيز لسهولة وسرعة كتابة الدرجات
+    document.addEventListener('focusin', function(e) {
+        if (e.target && e.target.matches('#submasterTable input[type="number"]:not([readonly])')) {
+            setTimeout(() => {
+                if (typeof e.target.select === 'function') {
+                    e.target.select();
+                }
+            }, 10);
+        }
+    });
+</script>
+
+<!-- نافذة التحقق الأمني لفك قفل تعديل الدرجات Modal -->
+<div id="securityUnlockModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 animate-fade-in">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-right space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                <span class="p-1.5 rounded-lg bg-amber-100 text-amber-800">🔐</span>
+                <span>تأكيد أمان النظام: فك قفل تعديل الدرجات</span>
+            </h3>
+            <button type="button" onclick="closeSecurityModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-lg transition">&times;</button>
+        </div>
+
+        <div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 space-y-1">
+            <p class="font-bold flex items-center gap-1.5">
+                <span>🛡️</span> حماية السجلات الرسمية والدرجات:
+            </p>
+            <p class="text-[11px] leading-relaxed text-slate-700">
+                يرجى إدخال كلمة مرور (رمز) حسابك الحالي [<strong>{{ request.user.username }}</strong>] للتحقق من هويتك وتفعيل إمكانية تعديل الشيت.
+            </p>
+        </div>
+
+        <form id="securityUnlockForm" onsubmit="submitSecurityUnlock(event)" class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">رمز الحساب (كلمة المرور):</label>
+                <div class="relative">
+                    <input type="password" id="securityPasswordInput" required placeholder="أدخل كلمة مرور حسابك..."
+                           class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500 pl-10">
+                    <button type="button" onclick="togglePasswordVisibility()" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm p-1" title="إظهار / إخفاء كلمة المرور">
+                        👁️
+                    </button>
+                </div>
+                <div id="securityPasswordError" class="text-rose-600 font-bold text-xs mt-1.5 hidden flex items-center gap-1">
+                    <span>⚠️</span> <span id="securityPasswordErrorText"></span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                <button type="submit" id="btnSubmitUnlock" class="flex-1 py-2.5 rounded-xl font-bold text-xs text-white bg-amber-600 hover:bg-amber-700 shadow transition flex items-center justify-center gap-1.5">
+                    <span>🔓</span> فك القفل والسماح بالتعديل
+                </button>
+                <button type="button" onclick="closeSecurityModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition">
+                    إلغاء
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة استيراد الدرجات من Excel Modal -->
+<div id="importGradesModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-right space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                <span>📥 استيراد درجات مادة ({{ subject.name }}) من Excel</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('importGradesModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        </div>
+
+        <form method="POST" action="{% url 'excel_import_grades' %}" enctype="multipart/form-data" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="stage_id" value="{{ stage.id }}">
+            <input type="hidden" name="subject_id" value="{{ subject.id }}">
+            <input type="hidden" name="academic_year_id" value="{{ year.id }}">
+            <input type="hidden" name="redirect_url" value="{{ request.get_full_path }}">
+
+            <div class="p-3 bg-teal-50 rounded-xl border border-teal-200 text-xs text-teal-900 space-y-1">
+                <p class="font-bold">💡 مرونة وتسامح تام مع الحروف والهمزات:</p>
+                <p>يدعم النظام مطابقة أسماء الطلاب تلقائياً حتى مع اختلاف كتابة الهمزات (أ/ا/إ)، التاء المربوطة (ة/ه)، أو الياء (ي/ى).</p>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">اختر ملف Excel (.xlsx):</label>
+                <input type="file" name="excel_file" accept=".xlsx" required 
+                       class="w-full text-xs font-bold file:mr-2 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer">
+            </div>
+
+            <div class="flex items-center gap-2 pt-2 border-t border-slate-200">
+                <button type="submit" class="flex-1 py-2.5 rounded-xl font-bold text-xs text-white bg-teal-700 hover:bg-teal-800 shadow transition">
+                    بدء الاستيراد واحتساب الشيت
+                </button>
+                <button type="button" onclick="document.getElementById('importGradesModal').classList.add('hidden')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition">
+                    إلغاء
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

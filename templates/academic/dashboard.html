@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+
+{% block title %}لوحة تحكم الكلية | {{ profile.college_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- بطاقة الترحيب والكلية -->
+    <div class="bg-gradient-to-r from-slate-900 via-brand-900 to-slate-900 rounded-3xl p-8 text-white shadow-xl relative overflow-hidden">
+        <div class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+            <div class="space-y-2">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-white border border-white/20">
+                    🏛️ مساحة العمل المستقلة للكلية
+                </span>
+                <h1 class="text-3xl font-black">{{ profile.college_name }}</h1>
+                <p class="text-slate-300 text-sm max-w-xl">
+                    {{ profile.university_name }} · إدارة درجات السعي، سجلات الماستر شيت، قرارات اللجنة الامتحانية، ونسب النجاح
+                </p>
+            </div>
+
+            <!-- أزرار العمليات السريعة -->
+            <div class="flex flex-wrap gap-2">
+                <a href="{% url 'student_list_create' %}" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow transition flex items-center gap-1.5">
+                    <span>👨‍🎓 استيراد وقيد الطلاب</span>
+                </a>
+                <a href="{% url 'submaster_sheet_view' %}" class="px-4 py-2.5 rounded-xl bg-white text-slate-900 font-bold text-xs shadow hover:bg-slate-100 transition flex items-center gap-1.5">
+                    <span>📝 السعي (Submaster)</span>
+                </a>
+                <a href="{% url 'master_sheet_view' %}" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow transition flex items-center gap-1.5">
+                    <span>📜 سجل الدرجات العام</span>
+                </a>
+                <a href="{% url 'apply_decision_view' %}" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition flex items-center gap-1.5">
+                    <span>⭐ درجات القرار</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- بطاقات الإحصائيات السريعة -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-slate-400">إجمالي الطلبة المسجلين</p>
+                <h3 class="text-2xl font-black text-slate-900 mt-1">{{ total_students }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl font-bold">
+                👨‍🎓
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-slate-400">الأقسام العلمية</p>
+                <h3 class="text-2xl font-black text-slate-900 mt-1">{{ total_departments }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl font-bold">
+                📚
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-slate-400">العام الدراسي الحالي</p>
+                <h3 class="text-xl font-black text-brand-600 mt-1">{{ current_year.name|default:"غير محدد" }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-xl font-bold">
+                📅
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-slate-400">رصيد القرار الوزاري</p>
+                <h3 class="text-2xl font-black text-purple-600 mt-1">{{ profile.default_decision_marks }} درجات</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl font-bold">
+                ⚖️
+            </div>
+        </div>
+    </div>
+
+    <!-- شبكة الروابط الأساسية السريعة للعمليات الأكاديمية -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- درجات السعي Submaster -->
+        <a href="{% url 'submaster_sheet_view' %}" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-brand-500 transition group">
+            <div class="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-2xl font-bold mb-4 group-hover:scale-110 transition">
+                📝
+            </div>
+            <h3 class="font-black text-slate-900 text-lg mb-1">قائمة درجات السعي (Submaster)</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                إدخال واحتساب درجات السعي النظري والعملي، امتحانات الدور الأول والدور الثاني، والطباعة الرسمية.
+            </p>
+        </a>
+
+        <!-- سجل الدرجات النهائي Master Sheet -->
+        <a href="{% url 'master_sheet_view' %}" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-amber-500 transition group">
+            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl font-bold mb-4 group-hover:scale-110 transition">
+                📜
+            </div>
+            <h3 class="font-black text-slate-900 text-lg mb-1">سجل الدرجات النهائي العام (Master Sheet)</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                شيت الكنترول المجمع للمرحلة، درجات المواد بالوحدات، المعدل التراكمي، التقدير، الترتيب وتوقيعات اللجنة.
+            </p>
+        </a>
+
+        <!-- تقرير نسب النجاح -->
+        <a href="{% url 'pass_rate_stats_view' %}" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-indigo-500 transition group">
+            <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl font-bold mb-4 group-hover:scale-110 transition">
+                📊
+            </div>
+            <h3 class="font-black text-slate-900 text-lg mb-1">نسب النجاح قبل وبعد القرار</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                جداول إحصائية دقيقة لنسب النجاح والرسوب لكل مادة مفصلة حسب جنس الطلبة (ذكور، إناث، مجموع).
+            </p>
+        </a>
+    </div>
+
+    <!-- القيادات الأكاديمية واللجنة الامتحانية للكلية -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="font-black text-slate-900 text-base flex items-center gap-2">
+                <span>✍️</span>
+                <span>بيانات القيادة الأكاديمية واللجنة الامتحانية المعتمدة في التقارير</span>
+            </h3>
+            <a href="{% url 'college_profile_settings' %}" class="text-xs text-brand-600 font-bold hover:underline">
+                تعديل الأسماء والتوقيعات
+            </a>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <span class="text-slate-400 block font-bold mb-1">العميد:</span>
+                <span class="font-bold text-slate-800 text-sm">{{ profile.dean_name }}</span>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <span class="text-slate-400 block font-bold mb-1">معاون العميد:</span>
+                <span class="font-bold text-slate-800 text-sm">{{ profile.vice_dean_name }}</span>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <span class="text-slate-400 block font-bold mb-1">رئيس اللجنة الامتحانية:</span>
+                <span class="font-bold text-slate-800 text-sm">{{ profile.exam_committee_head }}</span>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <span class="text-slate-400 block font-bold mb-1">أعضاء اللجنة:</span>
+                <span class="font-bold text-slate-800 text-sm">{{ profile.exam_committee_member1 }}، {{ profile.exam_committee_member2 }}</span>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

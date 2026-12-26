@@ -1,0 +1,535 @@
+{% extends 'base.html' %}
+
+{% block title %}سجل بيانات الطلاب | {{ profile.college_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- الترويسة والأزرار -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">سجل بيانات وقيد الطلاب</h1>
+            <p class="text-sm text-slate-500 mt-1">إدارة بيانات الطلبة، الأقسام، المراحل، ونوع الدراسة (صباحية / مسائية)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- تصدير الطلاب المسجلين الفعليين إلى Excel مع تمرير الفلاتر النشطة -->
+            <a href="{% url 'export_students_excel' %}?{{ request.GET.urlencode }}" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-md shadow-emerald-700/20 transition flex items-center gap-1.5" title="تصدير نتائج البحث والفلاتر الحالية إلى Excel">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span>📤 تصدير بيانات الطلاب الحاليين (Excel)</span>
+            </a>
+            <!-- استيراد الطلاب من Excel -->
+            <button onclick="document.getElementById('importModal').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-md shadow-teal-700/20 transition flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                <span>📥 استيراد بيانات من Excel</span>
+            </button>
+            <!-- إضافة طالب يدوياً -->
+            <button onclick="document.getElementById('addStudentModal').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs shadow-md shadow-brand-700/20 transition flex items-center gap-1.5">
+                <span>➕ إضافة طالب فردي</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- بطاقة الفلاتر والبحث الشامل -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+            <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                <span>تصفية وفلترة سجلات الطلبة</span>
+            </span>
+            {% if has_active_filters %}
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                الفلاتر مفعلة
+            </span>
+            {% endif %}
+        </div>
+
+        <form method="GET" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <!-- البحث السريع بالاسم أو الرقم الجامعي -->
+                <div class="lg:col-span-2">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">البحث بالاسم أو الرقم:</label>
+                    <div class="relative">
+                        <input type="text" name="q" value="{{ search_q }}" placeholder="🔍 اكتب اسم الطالب أو الرقم الجامعي..."
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                    </div>
+                </div>
+
+                <!-- فلتر القسم الأكاديمي -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">القسم الأكاديمي:</label>
+                    <select name="department_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">جميع الأقسام</option>
+                        {% for d in departments %}
+                        <option value="{{ d.id }}" {% if selected_dept == d.id %}selected{% endif %}>{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- فلتر المرحلة الدراسية -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">المرحلة الدراسية:</label>
+                    <select name="stage_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">جميع المراحل</option>
+                        {% regroup stages by program.department.name as dept_stages %}
+                        {% for group in dept_stages %}
+                        <optgroup label="قسم {{ group.grouper }}">
+                            {% for stg in group.list %}
+                            <option value="{{ stg.id }}" {% if selected_stage == stg.id %}selected{% endif %}>{{ stg.name }}</option>
+                            {% endfor %}
+                        </optgroup>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- فلتر نوع الدراسة -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">نوع الدراسة:</label>
+                    <select name="study_type_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">جميع الدراسات</option>
+                        {% for st in study_types %}
+                        <option value="{{ st.id }}" {% if selected_study == st.id %}selected{% endif %}>{{ st.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- فلتر الجنس -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">الجنس:</label>
+                    <select name="gender" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">الكل (ذكور وإناث)</option>
+                        <option value="M" {% if selected_gender == 'M' %}selected{% endif %}>ذكر</option>
+                        <option value="F" {% if selected_gender == 'F' %}selected{% endif %}>أنثى</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- أزرار الإجراءات وحالة القيد -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-600">حالة القيد:</span>
+                    <select name="status" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none">
+                        <option value="">جميع الحالات</option>
+                        {% for code, label in status_choices %}
+                        <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    {% if has_active_filters %}
+                    <a href="{% url 'student_list_create' %}" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1">
+                        <span>✖️</span> إلغاء الفلاتر
+                    </a>
+                    {% endif %}
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-md shadow-brand-700/20 transition flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                        <span>تطبيق الفلترة</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- جدول الطلاب -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50/50">
+            <div class="flex items-center gap-3">
+                <span class="text-xs font-bold text-slate-700">
+                    الطلاب المعروضون: <span class="text-brand-700 font-black text-sm">{{ filtered_count }}</span>
+                    {% if has_active_filters %}
+                    <span class="text-slate-500 font-normal">(من إجمالي {{ total_count }} طالب مسجل)</span>
+                    {% else %}
+                    <span class="text-slate-500 font-normal">طالب</span>
+                    {% endif %}
+                </span>
+                <!-- شريط الحذف الجماعي يظهر عند تحديد طلاب -->
+                <div id="bulkToolbar" class="hidden items-center gap-2 bg-rose-50 border border-rose-200 px-3 py-1 rounded-xl animate-fade-in">
+                    <span class="text-xs font-bold text-rose-800">تم تحديد <span id="selectedCount" class="font-black text-rose-900">0</span> طالب</span>
+                    <button type="button" onclick="submitBulkDelete()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <span>حذف المحددين دفعة واحدة</span>
+                    </button>
+                </div>
+            </div>
+
+            <form method="POST" onsubmit="return confirm('هل أنت متأكد من تنظيف الأسماء المكررة والمدخلة بالخطأ؟ سيتم الاحتفاظ بالسجلات الأصلية فقط.');" class="inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="clean_duplicates">
+                <button type="submit" class="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition flex items-center gap-1 shadow-sm">
+                    <span>🧹 تنظيف وإزالة الأسماء المكررة</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- نموذج الحذف الجماعي المخفي -->
+        <form id="bulkDeleteForm" method="POST" class="hidden">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="bulk_delete_students">
+        </form>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm">
+                <thead class="bg-slate-100 text-slate-700 text-xs font-bold uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="py-3 px-3 w-10 text-center">
+                            <input type="checkbox" id="selectAllCheckbox" onclick="toggleSelectAll(this)" title="تحديد / إلغاء تحديد الكل"
+                                   class="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer">
+                        </th>
+                        <th class="py-3 px-4">الرقم الجامعي</th>
+                        <th class="py-3 px-4">اسم الطالب الرباعي واللقب</th>
+                        <th class="py-3 px-4 text-center">الجنس</th>
+                        <th class="py-3 px-4">القسم الأكاديمي</th>
+                        <th class="py-3 px-4">المرحلة الحالية</th>
+                        <th class="py-3 px-4">نوع الدراسة</th>
+                        <th class="py-3 px-4">حالة القيد</th>
+                        <th class="py-3 px-4 text-center">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {% for st in students %}
+                    <tr class="hover:bg-slate-50 transition" id="row-{{ st.id }}">
+                        <td class="py-3 px-3 text-center">
+                            <input type="checkbox" name="selected_student_box" value="{{ st.id }}" onchange="updateBulkToolbar()"
+                                   class="student-checkbox w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer">
+                        </td>
+                        <td class="py-3 px-4 font-mono text-xs font-bold text-slate-700">{{ st.student_id }}</td>
+                        <td class="py-3 px-4 font-bold text-slate-900">{{ st.full_name }}</td>
+                        <td class="py-3 px-4 text-center">
+                            {% if st.gender == 'M' %}
+                            <span class="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold">ذكر</span>
+                            {% else %}
+                            <span class="text-xs px-2 py-0.5 rounded bg-pink-50 text-pink-700 font-bold">أنثى</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-4 text-slate-700">{{ st.department.name }}</td>
+                        <td class="py-3 px-4 text-slate-700">{{ st.current_stage.name|default:"-" }}</td>
+                        <td class="py-3 px-4">
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded {% if st.study_type.code == 'MORNING' %}bg-amber-50 text-amber-800 border border-amber-200{% else %}bg-indigo-50 text-indigo-800 border border-indigo-200{% endif %}">
+                                {{ st.study_type.name }}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {{ st.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-center">
+                            <div class="flex items-center justify-center gap-1">
+                                <!-- زر تعديل بيانات الطالب -->
+                                <button type="button" 
+                                        onclick="openEditModal('{{ st.id }}', '{{ st.student_id|escapejs }}', '{{ st.full_name|escapejs }}', '{{ st.gender }}', '{{ st.department.id }}', '{{ st.current_stage.id|default:'' }}', '{{ st.study_type.id }}', '{{ st.status }}')" 
+                                        class="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 border border-transparent hover:border-amber-200 transition" 
+                                        title="تعديل بيانات الطالب">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                </button>
+                                <!-- زر حذف الطالب الفردي -->
+                                <form method="POST" onsubmit="return confirm('هل أنت متأكد من حذف الطالب {{ st.full_name }} نهائياً؟');" class="inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete_student">
+                                    <input type="hidden" name="student_pk" value="{{ st.id }}">
+                                    <button type="submit" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition" title="حذف الطالب">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="py-12 text-center text-slate-400 font-bold">
+                            لا يوجد طلاب مسجلون بعد. يمكنك إضافتهم يدوياً أو استيراد ملف Excel.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- نافذة استيراد Excel Modal -->
+<div id="importModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 animate-fade-in">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+                <span class="p-2 rounded-xl bg-teal-50 text-teal-700 font-black text-base">📥</span>
+                <div>
+                    <h3 class="font-black text-slate-900 text-base">استيراد بيانات الطلاب من ملف Excel</h3>
+                    <p class="text-[11px] text-slate-500 font-medium">إضافة وتحديث سجلات الطلبة بدفعة واحدة من خلال ملف Excel</p>
+                </div>
+            </div>
+            <button onclick="document.getElementById('importModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-lg transition">&times;</button>
+        </div>
+
+        <!-- بطاقة تنزيل القالب الفارغ وتوضيح الأعمدة المطلوبة -->
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    <span>📋</span> الأعمدة المطلوبة في ملف Excel:
+                </span>
+                <a href="{% url 'download_excel_template' 'students' %}" 
+                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold shadow-sm transition">
+                    <span>📥</span> تحميل قالب Excel الفارغ
+                </a>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                <div class="bg-white p-2 rounded-lg border border-slate-200">
+                    <span class="font-bold text-teal-700 block">1. الرقم الجامعي <span class="text-rose-500">*</span></span>
+                    <span class="text-slate-500 text-[10px]">مثال: 2021001</span>
+                </div>
+                <div class="bg-white p-2 rounded-lg border border-slate-200">
+                    <span class="font-bold text-teal-700 block">2. الاسم الرباعي واللقب <span class="text-rose-500">*</span></span>
+                    <span class="text-slate-500 text-[10px]">مثال: محمد باقر هاني طه</span>
+                </div>
+                <div class="bg-white p-2 rounded-lg border border-slate-200">
+                    <span class="font-bold text-slate-700 block">3. الجنس</span>
+                    <span class="text-slate-500 text-[10px]">ذكر أو أنثى</span>
+                </div>
+                <div class="bg-white p-2 rounded-lg border border-slate-200">
+                    <span class="font-bold text-slate-700 block">4. نوع الدراسة</span>
+                    <span class="text-slate-500 text-[10px]">صباحية أو مسائية</span>
+                </div>
+                <div class="bg-white p-2 rounded-lg border border-slate-200">
+                    <span class="font-bold text-slate-700 block">5. القسم</span>
+                    <span class="text-slate-500 text-[10px]">مثال: إدارة الاعمال أو BA</span>
+                </div>
+                <div class="bg-white p-2 rounded-lg border border-slate-200">
+                    <span class="font-bold text-slate-700 block">6. المرحلة</span>
+                    <span class="text-slate-500 text-[10px]">مثال: المرحلة الثانية أو 2</span>
+                </div>
+            </div>
+            <p class="text-[10px] text-slate-500 leading-relaxed">
+                💡 <span class="font-bold">ملاحظة:</span> الحقول الموسومة بـ (<span class="text-rose-500">*</span>) إلزامية، وفي حال عدم إدخال القسم أو المرحلة سيتم تعيين القسم الافتراضي تلقائياً.
+            </p>
+        </div>
+
+        <form method="POST" action="{% url 'excel_import_students' %}" enctype="multipart/form-data" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">اختر ملف الطلاب بعد التعبئة (.xlsx / .csv):</label>
+                <input type="file" name="excel_file" accept=".xlsx, .csv" required
+                       class="w-full text-xs text-slate-600 file:mr-0 file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer border border-slate-200 rounded-xl bg-slate-50/50 p-1">
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('importModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow transition flex items-center gap-1.5">
+                    <span>🚀</span> بدء الاستيراد والتحقق
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة إضافة طالب جديد Modal -->
+<div id="addStudentModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+            <h3 class="font-black text-slate-900 text-lg">إضافة طالب جديد</h3>
+            <button onclick="document.getElementById('addStudentModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+        </div>
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الرقم الجامعي <span class="text-red-500">*</span></label>
+                <input type="text" name="student_id" required placeholder="مثال: 2021001"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الرباعي واللقب <span class="text-red-500">*</span></label>
+                <input type="text" name="full_name" required placeholder="مثال: محمد باقر هاني طه جايد"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الجنس</label>
+                    <select name="gender" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                        <option value="M">ذكر</option>
+                        <option value="F">أنثى</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع الدراسة</label>
+                    <select name="study_type_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                        {% for st in study_types %}
+                        <option value="{{ st.id }}">{{ st.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">القسم</label>
+                    <select name="department_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                        {% for d in departments %}
+                        <option value="{{ d.id }}">{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">المرحلة الحالية</label>
+                    <select name="stage_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                        {% for stg in stages %}
+                        <option value="{{ stg.id }}">{{ stg.program.department.name }} - {{ stg.name }} ({{ stg.program.name }} · {{ stg.effective_system_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('addStudentModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow">حفظ بيانات الطالب</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة تعديل بيانات الطالب Modal -->
+<div id="editStudentModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 animate-fade-in">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+                <span class="p-2 rounded-xl bg-amber-50 text-amber-700 font-bold text-base">✏️</span>
+                <h3 class="font-black text-slate-900 text-lg">تعديل بيانات الطالب</h3>
+            </div>
+            <button onclick="document.getElementById('editStudentModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+        </div>
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="edit_student">
+            <input type="hidden" name="student_pk" id="edit_student_pk">
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الرقم الجامعي <span class="text-red-500">*</span></label>
+                <input type="text" name="student_id" id="edit_student_id" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الرباعي واللقب <span class="text-red-500">*</span></label>
+                <input type="text" name="full_name" id="edit_full_name" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الجنس</label>
+                    <select name="gender" id="edit_gender" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                        <option value="M">ذكر</option>
+                        <option value="F">أنثى</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع الدراسة</label>
+                    <select name="study_type_id" id="edit_study_type_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                        {% for st in study_types %}
+                        <option value="{{ st.id }}">{{ st.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">القسم</label>
+                    <select name="department_id" id="edit_department_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                        {% for d in departments %}
+                        <option value="{{ d.id }}">{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">المرحلة الحالية</label>
+                    <select name="stage_id" id="edit_stage_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                        <option value="">-- بدون مرحلة --</option>
+                        {% for stg in stages %}
+                        <option value="{{ stg.id }}">{{ stg.program.department.name }} - {{ stg.name }} ({{ stg.program.name }} · {{ stg.effective_system_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">حالة القيد</label>
+                <select name="status" id="edit_status" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                    {% for code, label in status_choices %}
+                    <option value="{{ code }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('editStudentModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow transition">حفظ التعديلات</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// تحديد الكل / إلغاء تحديد الكل
+function toggleSelectAll(master) {
+    const checkboxes = document.querySelectorAll('.student-checkbox');
+    checkboxes.forEach(cb => {
+        cb.checked = master.checked;
+    });
+    updateBulkToolbar();
+}
+
+// تحديث شريط الحذف الجماعي
+function updateBulkToolbar() {
+    const checked = document.querySelectorAll('.student-checkbox:checked');
+    const total = document.querySelectorAll('.student-checkbox');
+    const toolbar = document.getElementById('bulkToolbar');
+    const countSpan = document.getElementById('selectedCount');
+    const master = document.getElementById('selectAllCheckbox');
+
+    if (checked.length > 0) {
+        toolbar.classList.remove('hidden');
+        toolbar.classList.add('flex');
+        countSpan.textContent = checked.length;
+    } else {
+        toolbar.classList.remove('flex');
+        toolbar.classList.add('hidden');
+    }
+
+    if (master && total.length > 0) {
+        master.checked = (checked.length === total.length);
+    }
+}
+
+// تنفيذ الحذف الجماعي
+function submitBulkDelete() {
+    const checked = document.querySelectorAll('.student-checkbox:checked');
+    if (checked.length === 0) return;
+
+    if (!confirm(`هل أنت متأكد من حذف ${checked.length} طالب محدد نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`)) {
+        return;
+    }
+
+    const form = document.getElementById('bulkDeleteForm');
+    // تنظيف الحقول القديمة
+    form.querySelectorAll('input[name="selected_students"]').forEach(el => el.remove());
+
+    checked.forEach(cb => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'selected_students';
+        input.value = cb.value;
+        form.appendChild(input);
+    });
+
+    form.submit();
+}
+
+// فتح نافذة تعديل بيانات الطالب
+function openEditModal(pk, studentId, fullName, gender, deptId, stageId, studyId, status) {
+    document.getElementById('edit_student_pk').value = pk;
+    document.getElementById('edit_student_id').value = studentId;
+    document.getElementById('edit_full_name').value = fullName;
+    document.getElementById('edit_gender').value = gender;
+    document.getElementById('edit_department_id').value = deptId;
+    document.getElementById('edit_stage_id').value = stageId || '';
+    document.getElementById('edit_study_type_id').value = studyId;
+    if (status) {
+        document.getElementById('edit_status').value = status;
+    }
+    document.getElementById('editStudentModal').classList.remove('hidden');
+}
+</script>
+{% endblock %}

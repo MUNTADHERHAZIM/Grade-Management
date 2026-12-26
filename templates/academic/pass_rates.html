@@ -1,0 +1,250 @@
+{% extends 'base.html' %}
+
+{% block title %}نسب النجاح في المواد قبل وبعد القرار | إحصائيات الكنترول{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- شريط التحكم والطباعة -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4 no-print">
+        <form method="GET" class="flex flex-wrap items-center gap-3">
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">المرحلة الدراسية:</label>
+                <select name="stage_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for s in stages %}
+                    <option value="{{ s.id }}" {% if s.id == stage.id %}selected{% endif %}>{{ s.program.department.name }} - {{ s.name }} ({{ s.program.name }} · {{ s.effective_system_display }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">الكورس / الفصل:</label>
+                <select name="semester_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for sem in semesters %}
+                    <option value="{{ sem.id }}" {% if sem.id == semester.id %}selected{% endif %}>{{ sem.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">العام الدراسي:</label>
+                <select name="academic_year_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for y in academic_years %}
+                    <option value="{{ y.id }}" {% if y.id == year.id %}selected{% endif %}>{{ y.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+
+        <a href="?stage_id={{ stage.id }}&semester_id={{ semester.id }}&academic_year_id={{ year.id }}&print=1" target="_blank"
+           class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow flex items-center gap-2 transition">
+            <span>🖨️ طباعة تقرير نسب النجاح</span>
+        </a>
+    </div>
+
+    {% if not stats %}
+    <div class="bg-amber-50 p-8 rounded-2xl border border-amber-200 text-center text-amber-800 font-bold">
+        لا توجد مواد أو درجات مسجلة في هذه المرحلة بعد لحساب الإحصائيات.
+    </div>
+    {% else %}
+
+    <!-- 📊 بطاقات مؤشرات الأداء الأكاديمي الشاملة (Executive KPI Cards) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+        
+        <!-- إجمالي الطلبة وتوزيع الجنسين -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+            <div class="flex justify-between items-center text-slate-500 text-xs font-bold">
+                <span>👥 إجمالي طلبة المرحلة</span>
+                <span class="text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">المسجلون</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+                <span class="text-3xl font-black text-slate-900">{{ stats.cohort_summary.total_students }}</span>
+                <span class="text-xs text-slate-500 font-bold">طالب وطالبة</span>
+            </div>
+            <!-- توزيع الذكور والإناث -->
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold">
+                <span class="text-blue-700 flex items-center gap-1">
+                    <span>👨 ذكور:</span>
+                    <span>{{ stats.cohort_summary.male_count }} ({{ stats.cohort_summary.male_percentage }}%)</span>
+                </span>
+                <span class="text-pink-600 flex items-center gap-1">
+                    <span>👩 إناث:</span>
+                    <span>{{ stats.cohort_summary.female_count }} ({{ stats.cohort_summary.female_percentage }}%)</span>
+                </span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2 flex overflow-hidden">
+                <div class="bg-blue-600 h-2" style="width: {{ stats.cohort_summary.male_percentage }}%"></div>
+                <div class="bg-pink-500 h-2" style="width: {{ stats.cohort_summary.female_percentage }}%"></div>
+            </div>
+        </div>
+
+        <!-- نسبة النجاح بالدور الأول -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+            <div class="flex justify-between items-center text-slate-500 text-xs font-bold">
+                <span>🥇 نسبة النجاح (الدور الأول)</span>
+                <span class="text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full font-bold">الدور الأول</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+                <span class="text-3xl font-black text-teal-700">{{ stats.cohort_summary.r1_pass_rate }}%</span>
+                <span class="text-xs text-slate-500 font-bold">({{ stats.cohort_summary.r1_pass_count }} طالب)</span>
+            </div>
+            <div class="pt-2 border-t border-slate-100 text-xs text-slate-600 font-medium">
+                مكملون للدور الثاني: <span class="font-bold text-amber-600">{{ stats.cohort_summary.r2_eligible_count }} طالب</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div class="bg-teal-600 h-2 rounded-full" style="width: {{ stats.cohort_summary.r1_pass_rate }}%"></div>
+            </div>
+        </div>
+
+        <!-- نسبة النجاح بالدور الثاني -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+            <div class="flex justify-between items-center text-slate-500 text-xs font-bold">
+                <span>🥈 نسبة النجاح (الدور الثاني)</span>
+                <span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full font-bold">المكملون</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+                <span class="text-3xl font-black text-amber-700">{{ stats.cohort_summary.r2_pass_rate }}%</span>
+                <span class="text-xs text-slate-500 font-bold">({{ stats.cohort_summary.r2_pass_count }} طالب)</span>
+            </div>
+            <div class="pt-2 border-t border-slate-100 text-xs text-slate-600 font-medium">
+                المستفيدون من القرار: <span class="font-bold text-purple-700">{{ stats.cohort_summary.decision_beneficiaries }} طالب</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div class="bg-amber-500 h-2 rounded-full" style="width: {{ stats.cohort_summary.r2_pass_rate }}%"></div>
+            </div>
+        </div>
+
+        <!-- نسبة النجاح التراكمية الإجمالية -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 bg-gradient-to-br from-emerald-50/50 to-teal-50/50">
+            <div class="flex justify-between items-center text-emerald-900 text-xs font-bold">
+                <span>🎓 نسبة النجاح التراكمية العامة</span>
+                <span class="text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full font-black">المحصلة النهائية</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+                <span class="text-3xl font-black text-emerald-800">{{ stats.cohort_summary.cumulative_pass_rate }}%</span>
+                <span class="text-xs text-emerald-700 font-bold">({{ stats.cohort_summary.total_passed }} ناجح)</span>
+            </div>
+            <div class="pt-2 border-t border-emerald-100 text-xs text-slate-600 font-medium flex justify-between">
+                <span>الراسبون نهائياً: <span class="font-bold text-rose-600">{{ stats.cohort_summary.failed_count }}</span></span>
+                <span>العبور: <span class="font-bold text-amber-700">{{ stats.cohort_summary.carrying_count }}</span></span>
+            </div>
+            <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                <div class="bg-emerald-600 h-2 rounded-full" style="width: {{ stats.cohort_summary.cumulative_pass_rate }}%"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="space-y-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        
+        <!-- الجدول 1: نسب النجاح في المواد قبل القرار (مطابق تماماً لصورة 4) -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-center border-collapse border-2 border-slate-800 text-xs font-bold">
+                <thead>
+                    <tr class="bg-sky-200 text-slate-900 text-sm font-black border-b-2 border-slate-800">
+                        <th colspan="11" class="p-2.5">نسب النجاح في المواد قبل القرار</th>
+                    </tr>
+                    <tr class="bg-slate-100 text-slate-900 border-b border-slate-400">
+                        <th rowspan="2" class="border border-slate-400 p-2 min-w-[180px] text-right">المادة</th>
+                        <th colspan="3" class="border border-slate-400 p-1.5 bg-slate-50">الممتحنون</th>
+                        <th colspan="3" class="border border-slate-400 p-1.5 bg-emerald-50 text-emerald-950">الناجحون</th>
+                        <th colspan="3" class="border border-slate-400 p-1.5 bg-rose-50 text-rose-950">الراسبون</th>
+                        <th rowspan="2" class="border border-slate-400 p-2 w-20 bg-slate-200">نسبة النجاح</th>
+                    </tr>
+                    <tr class="bg-slate-50 text-slate-700 text-[11px]">
+                        <!-- الممتحنون -->
+                        <th class="border border-slate-400 p-1 w-10">ذ</th>
+                        <th class="border border-slate-400 p-1 w-10">أ</th>
+                        <th class="border border-slate-400 p-1 w-12 font-black text-slate-900">مج</th>
+                        <!-- الناجحون -->
+                        <th class="border border-slate-400 p-1 w-10">ذ</th>
+                        <th class="border border-slate-400 p-1 w-10">أ</th>
+                        <th class="border border-slate-400 p-1 w-12 font-black text-emerald-900 bg-emerald-100">مج</th>
+                        <!-- الراسبون -->
+                        <th class="border border-slate-400 p-1 w-10">ذ</th>
+                        <th class="border border-slate-400 p-1 w-10">أ</th>
+                        <th class="border border-slate-400 p-1 w-12 font-black text-rose-900 bg-rose-100">مج</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-400 font-medium">
+                    {% for s in stats.before_decision %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="border border-slate-400 p-2 text-right font-black text-slate-900">{{ s.subject_name }}</td>
+                        <!-- الممتحنون -->
+                        <td class="border border-slate-400 p-1.5">{{ s.exam_m }}</td>
+                        <td class="border border-slate-400 p-1.5">{{ s.exam_f }}</td>
+                        <td class="border border-slate-400 p-1.5 font-bold">{{ s.exam_total }}</td>
+                        <!-- الناجحون -->
+                        <td class="border border-slate-400 p-1.5">{{ s.pass_m }}</td>
+                        <td class="border border-slate-400 p-1.5">{{ s.pass_f }}</td>
+                        <td class="border border-slate-400 p-1.5 font-bold text-emerald-700 bg-emerald-50/50">{{ s.pass_total }}</td>
+                        <!-- الراسبون -->
+                        <td class="border border-slate-400 p-1.5">{{ s.fail_m }}</td>
+                        <td class="border border-slate-400 p-1.5">{{ s.fail_f }}</td>
+                        <td class="border border-slate-400 p-1.5 font-bold text-rose-700 bg-rose-50/50">{{ s.fail_total }}</td>
+                        <!-- النسبة -->
+                        <td class="border border-slate-400 p-1.5 font-black text-slate-900 bg-slate-50">{{ s.pass_rate }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- الجدول 2: نسب النجاح في المواد بعد القرار (مطابق تماماً لصورة 4) -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-center border-collapse border-2 border-slate-800 text-xs font-bold">
+                <thead>
+                    <tr class="bg-blue-300 text-slate-950 text-sm font-black border-b-2 border-slate-800">
+                        <th colspan="11" class="p-2.5">نسب النجاح في المواد بعد القرار</th>
+                    </tr>
+                    <tr class="bg-slate-100 text-slate-900 border-b border-slate-400">
+                        <th rowspan="2" class="border border-slate-400 p-2 min-w-[180px] text-right">المادة</th>
+                        <th colspan="3" class="border border-slate-400 p-1.5 bg-slate-50">الممتحنون</th>
+                        <th colspan="3" class="border border-slate-400 p-1.5 bg-emerald-50 text-emerald-950">الناجحون</th>
+                        <th colspan="3" class="border border-slate-400 p-1.5 bg-rose-50 text-rose-950">الراسبون</th>
+                        <th rowspan="2" class="border border-slate-400 p-2 w-20 bg-slate-200">نسبة النجاح</th>
+                    </tr>
+                    <tr class="bg-slate-50 text-slate-700 text-[11px]">
+                        <!-- الممتحنون -->
+                        <th class="border border-slate-400 p-1 w-10">ذ</th>
+                        <th class="border border-slate-400 p-1 w-10">أ</th>
+                        <th class="border border-slate-400 p-1 w-12 font-black text-slate-900">مج</th>
+                        <!-- الناجحون -->
+                        <th class="border border-slate-400 p-1 w-10">ذ</th>
+                        <th class="border border-slate-400 p-1 w-10">أ</th>
+                        <th class="border border-slate-400 p-1 w-12 font-black text-emerald-900 bg-emerald-100">مج</th>
+                        <!-- الراسبون -->
+                        <th class="border border-slate-400 p-1 w-10">ذ</th>
+                        <th class="border border-slate-400 p-1 w-10">أ</th>
+                        <th class="border border-slate-400 p-1 w-12 font-black text-rose-900 bg-rose-100">مج</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-400 font-medium">
+                    {% for s in stats.after_decision %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="border border-slate-400 p-2 text-right font-black text-slate-900">{{ s.subject_name }}</td>
+                        <!-- الممتحنون -->
+                        <td class="border border-slate-400 p-1.5">{{ s.exam_m }}</td>
+                        <td class="border border-slate-400 p-1.5">{{ s.exam_f }}</td>
+                        <td class="border border-slate-400 p-1.5 font-bold">{{ s.exam_total }}</td>
+                        <!-- الناجحون -->
+                        <td class="border border-slate-400 p-1.5">{{ s.pass_m }}</td>
+                        <td class="border border-slate-400 p-1.5">{{ s.pass_f }}</td>
+                        <td class="border border-slate-400 p-1.5 font-bold text-emerald-700 bg-emerald-50/50">{{ s.pass_total }}</td>
+                        <!-- الراسبون -->
+                        <td class="border border-slate-400 p-1.5">{{ s.fail_m }}</td>
+                        <td class="border border-slate-400 p-1.5">{{ s.fail_f }}</td>
+                        <td class="border border-slate-400 p-1.5 font-bold text-rose-700 bg-rose-50/50">{{ s.fail_total }}</td>
+                        <!-- النسبة -->
+                        <td class="border border-slate-400 p-1.5 font-black text-slate-900 bg-slate-50">{{ s.pass_rate }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

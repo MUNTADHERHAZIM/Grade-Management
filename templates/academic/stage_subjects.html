@@ -1,0 +1,313 @@
+{% extends 'base.html' %}
+
+{% block title %}المواد الدراسية | {{ stage.program.department.name }} - {{ stage.name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- الترويسة والأزرار -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+            <div class="flex items-center gap-2">
+                <a href="{% url 'department_list_create' %}" class="text-xs text-brand-600 font-bold hover:underline">الأقسام</a>
+                <span class="text-slate-400">/</span>
+                <span class="text-xs text-slate-500">{{ stage.program.department.name }}</span>
+            </div>
+            <h1 class="text-2xl font-black text-slate-900 mt-1">المواد الدراسية - {{ stage.name }}</h1>
+            <p class="text-sm text-slate-500">إدارة المواد، عدد الوحدات، سقف درجات السعي والامتحان النهائي</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="document.getElementById('addSubjectModal').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs shadow transition flex items-center gap-1.5">
+                <span>➕ إضافة مادة دراسية</span>
+            </button>
+            <a href="{% url 'submaster_sheet_view' %}?stage_id={{ stage.id }}" class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition">
+                الانتقال لدرجات السعي
+            </a>
+        </div>
+    </div>
+
+    <!-- جدول المواد الدراسية -->
+    <!-- جدول المواد الدراسية -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center gap-3 bg-slate-50/50">
+            <span class="text-xs font-bold text-slate-500">إجمالي المواد المسجلة: {{ subjects.count }} مادة</span>
+            <div class="w-full md:w-72">
+                <input type="text" id="subjectSearch" onkeyup="filterSubjects()" placeholder="🔍 بحث سريع في المواد..."
+                       class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm" id="subjectsTable">
+                <thead class="bg-slate-100 text-slate-700 text-xs font-bold uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="py-3 px-4 w-12 text-center">الترتيب</th>
+                        <th class="py-3 px-4">اسم المادة</th>
+                        <th class="py-3 px-4">رمز المادة</th>
+                        <th class="py-3 px-4">الكورس / الفصل</th>
+                        <th class="py-3 px-4 text-center">عدد الوحدات</th>
+                        <th class="py-3 px-4 text-center">درجة السعي</th>
+                        <th class="py-3 px-4 text-center">درجة النهائي</th>
+                        <th class="py-3 px-4 text-center">تتضمن عملي</th>
+                        <th class="py-3 px-4 text-center">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {% for subj in subjects %}
+                    <tr class="hover:bg-slate-50 transition subject-row">
+                        <td class="py-3.5 px-4 text-center font-bold text-slate-400">{{ subj.order_index }}</td>
+                        <td class="py-3.5 px-4 font-black text-slate-900 subject-name">{{ subj.name }}</td>
+                        <td class="py-3.5 px-4 font-mono text-xs text-slate-600 subject-code">{{ subj.code|default:"-" }}</td>
+                        <td class="py-3.5 px-4 text-slate-700">{{ subj.semester.name }}</td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-blue-100 text-blue-800">
+                                {{ subj.units }}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-center text-xs text-slate-600">
+                            {{ subj.max_coursework_theory }} نظري {% if subj.has_practical %}+ {{ subj.max_coursework_practical }} عملي{% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-center text-xs text-slate-600">
+                            {{ subj.max_final_theory }} نظري {% if subj.has_practical %}+ {{ subj.max_final_practical }} عملي{% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            {% if subj.has_practical %}
+                            <span class="text-xs font-bold text-emerald-600">نعم</span>
+                            {% else %}
+                            <span class="text-xs text-slate-400">نظري فقط</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button type="button" 
+                                        onclick="openEditSubjectModal('{{ subj.id }}', '{{ subj.name|escapejs }}', '{{ subj.units }}', '{{ subj.has_practical|yesno:'true,false' }}')"
+                                        class="px-2.5 py-1 rounded-lg text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition"
+                                        title="تعديل المادة">
+                                    ✏️ تعديل
+                                </button>
+                                <button type="button" 
+                                        onclick="openDeleteSubjectModal('{{ subj.id }}', '{{ subj.name|escapejs }}')"
+                                        class="px-2.5 py-1 rounded-lg text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition"
+                                        title="حذف المادة">
+                                    🗑️ حذف
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="py-12 text-center text-slate-400 font-bold">
+                            لا توجد مواد مسجلة في هذه المرحلة بعد. أضف المواد الدراسية لتظهر في الشيت والماستر.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- نافذة إضافة مادة Modal -->
+<div id="addSubjectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+            <h3 class="font-black text-slate-900 text-base">إضافة مادة دراسية جديدة إلى {{ stage.name }}</h3>
+            <button onclick="document.getElementById('addSubjectModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+        </div>
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم المادة الدراسية <span class="text-red-500">*</span></label>
+                <input type="text" name="name" required placeholder="مثال: السلوك التنظيمي"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">رمز المادة (الكود)</label>
+                    <input type="text" name="code" placeholder="مثال: BA201"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الكورس / الفصل الدراسي <span class="text-red-500">*</span></label>
+                    <select name="semester_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                        {% for sem in semesters %}
+                        <option value="{{ sem.id }}">{{ sem.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">عدد الوحدات (Units) <span class="text-red-500">*</span></label>
+                    <input type="number" name="units" value="2" min="1" max="10" required
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">ترتيب العمود في الشيت</label>
+                    <input type="number" name="order_index" value="{{ subjects.count|add:1 }}" min="1"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+            </div>
+            <!-- توزيع الدرجات المعتمدة للمادة -->
+            <div class="pt-3 border-t border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                        <span>📊</span>
+                        <span>توزيع الدرجات (المجموع الكلي: 100 درجة)</span>
+                    </span>
+                    <span class="text-[10px] bg-blue-50 text-brand-700 px-2 py-0.5 rounded-full font-bold border border-blue-200">الافتراضي: 40 سعي + 60 نهائي</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">درجة السعي السنوي / الفصلي</label>
+                        <input type="number" name="max_coursework_theory" id="max_coursework_theory" value="40" min="0" max="100" required
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        <span class="text-[10px] text-slate-400">الدرجة المعتمدة للسعي (من 40 أو 50)</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">درجة الامتحان النهائي</label>
+                        <input type="number" name="max_final_theory" id="max_final_theory" value="60" min="0" max="100" required
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        <span class="text-[10px] text-slate-400">الدرجة المعتمدة للامتحان (من 60 أو 50)</span>
+                    </div>
+                </div>
+
+                <!-- خيار المادة العملية -->
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" name="has_practical" id="has_practical" onchange="togglePracticalFields(this.checked)" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 cursor-pointer">
+                        <label for="has_practical" class="text-xs font-bold text-slate-800 cursor-pointer">
+                            تحتوي المادة على جزء عملي (مختبر / تطبيقي)
+                        </label>
+                    </div>
+                    <p class="text-[11px] text-slate-500">
+                        💡 إذا كانت المادة نظرية فقط (مثل إدارة الأعمال والمحاسبة والقانون)، اترك هذا الخيار فارغاً دون تأشير.
+                    </p>
+
+                    <!-- حقول توزيع درجات العملي إذا تم تفعيل الخيار -->
+                    <div id="practicalFieldsContainer" class="hidden grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                        <div>
+                            <label class="block text-[11px] font-bold text-teal-800 mb-1">درجة السعي العملي</label>
+                            <input type="number" name="max_coursework_practical" value="0" min="0" max="50"
+                                   class="w-full px-3 py-1.5 rounded-xl border border-teal-300 text-xs font-bold text-teal-900 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-teal-800 mb-1">درجة النهائي العملي</label>
+                            <input type="number" name="max_final_practical" value="0" min="0" max="50"
+                                   class="w-full px-3 py-1.5 rounded-xl border border-teal-300 text-xs font-bold text-teal-900 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('addSubjectModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow">حفظ المادة</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة تعديل مادة Modal -->
+<div id="editSubjectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+            <h3 class="font-black text-slate-900 text-base">تعديل بيانات المادة الدراسية</h3>
+            <button onclick="document.getElementById('editSubjectModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+        </div>
+        <form method="POST" action="{% url 'quick_subject_action' %}" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="edit_subject">
+            <input type="hidden" name="subject_id" id="edit_subject_id">
+            <input type="hidden" name="redirect_url" value="{{ request.get_full_path }}">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم المادة الدراسية <span class="text-red-500">*</span></label>
+                <input type="text" name="name" id="edit_subject_name" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">عدد الوحدات (Units) <span class="text-red-500">*</span></label>
+                <input type="number" name="units" id="edit_subject_units" min="1" max="10" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+                <input type="checkbox" name="has_practical" id="edit_subject_has_practical" class="rounded text-brand-600">
+                <label for="edit_subject_has_practical" class="text-xs font-bold text-slate-700">تحتوي المادة على جزء عملي</label>
+            </div>
+            <p class="text-[11px] text-amber-700 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
+                💡 ملاحظة: عند تعديل عدد وحدات المادة، سيقوم النظام تلقائياً بإعادة احتساب معدلات ونسب نجاح جميع طلبة المرحلة فورياً.
+            </p>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('editSubjectModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow">حفظ التعديلات</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة تأكيد حذف مادة Modal -->
+<div id="deleteSubjectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-center">
+        <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl font-bold">
+            ⚠️
+        </div>
+        <div>
+            <h3 class="font-black text-slate-900 text-base">تأكيد حذف المادة الدراسية</h3>
+            <p class="text-xs text-slate-500 mt-1">
+                هل أنت متأكد من حذف المادة <strong id="delete_subject_name_label" class="text-red-700"></strong>؟ سيتم حذف درجات هذه المادة لكافة الطلبة وإعادة احتساب المعدلات.
+            </p>
+        </div>
+        <form method="POST" action="{% url 'quick_subject_action' %}" class="flex justify-center gap-2 pt-2">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_subject">
+            <input type="hidden" name="subject_id" id="delete_subject_id">
+            <input type="hidden" name="redirect_url" value="{{ request.get_full_path }}">
+            <button type="button" onclick="document.getElementById('deleteSubjectModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow">نعم، حذف المادة</button>
+        </form>
+    </div>
+</div>
+
+<script>
+function togglePracticalFields(checked) {
+    const el = document.getElementById('practicalFieldsContainer');
+    if (el) {
+        if (checked) {
+            el.classList.remove('hidden');
+            el.classList.add('grid');
+        } else {
+            el.classList.add('hidden');
+            el.classList.remove('grid');
+        }
+    }
+}
+
+function filterSubjects() {
+    const q = document.getElementById('subjectSearch').value.toLowerCase().trim();
+    const rows = document.querySelectorAll('.subject-row');
+    rows.forEach(row => {
+        const name = row.querySelector('.subject-name')?.textContent.toLowerCase() || '';
+        const code = row.querySelector('.subject-code')?.textContent.toLowerCase() || '';
+        if (name.includes(q) || code.includes(q)) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function openEditSubjectModal(id, name, units, hasPractical) {
+    document.getElementById('edit_subject_id').value = id;
+    document.getElementById('edit_subject_name').value = name;
+    document.getElementById('edit_subject_units').value = units;
+    document.getElementById('edit_subject_has_practical').checked = (hasPractical === 'true');
+    document.getElementById('editSubjectModal').classList.remove('hidden');
+}
+
+function openDeleteSubjectModal(id, name) {
+    document.getElementById('delete_subject_id').value = id;
+    document.getElementById('delete_subject_name_label').textContent = `"${name}"`;
+    document.getElementById('deleteSubjectModal').classList.remove('hidden');
+}
+</script>
+{% endblock %}

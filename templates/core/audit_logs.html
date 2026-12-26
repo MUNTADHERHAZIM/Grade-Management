@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block title %}سجل التدقيق الأمني والعمليات | مدير النظام{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">سجل التدقيق الأمني والعمليات (System Audit Logs)</h1>
+            <p class="text-sm text-slate-500 mt-1">توثيق كامل لكافة الإجراءات: تسجيل الدخول، إنشاء الكليات، النسخ الاحتياطي، وفحص القواعد</p>
+        </div>
+        <a href="{% url 'superadmin_dashboard' %}" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm transition">
+            العودة للوحة الرئيسية
+        </a>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm">
+                <thead class="bg-slate-100 text-slate-700 text-xs font-bold uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="py-3 px-4">التاريخ والوقت</th>
+                        <th class="py-3 px-4">المستخدم</th>
+                        <th class="py-3 px-4">العملية / الإجراء</th>
+                        <th class="py-3 px-4">الكلية المعنية</th>
+                        <th class="py-3 px-4">عنوان IP</th>
+                        <th class="py-3 px-4">التفاصيل</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {% for log in logs %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 text-xs font-mono text-slate-500 whitespace-nowrap">{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+                        <td class="py-3 px-4 font-bold text-slate-900">{{ log.user.username|default:"النظام" }}</td>
+                        <td class="py-3 px-4">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-800">
+                                {{ log.action }}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-slate-600">{{ log.college.name|default:"المنصة المركزية" }}</td>
+                        <td class="py-3 px-4 text-xs font-mono text-slate-400">{{ log.ip_address|default:"-" }}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600 max-w-md truncate">{{ log.details }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-slate-400">لا توجد سجلات مسجلة بعد.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block title %}تطبيق درجات القرار الوزاري ({{ decision_limit }} درجات) | اللجنة الامتحانية{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- الترويسة الرئيسية -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">⭐</span>
+                <h1 class="text-2xl font-black text-slate-900">نظام تطبيق درجات القرار الوزاري العراقي</h1>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">
+                توزيع رصيد القرار (حتى <span class="font-black text-brand-600">{{ decision_limit }} درجات</span>) آلياً وفق ضوابط وزارة التعليم العالي لإنقاذ الطالب من الرسوب / الإكمال أو ترفيع المعدل
+            </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <a href="{% url 'master_sheet_view' %}" class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition">
+                معاينة الشيت العام
+            </a>
+        </div>
+    </div>
+
+    <!-- فلاتر الاختيار ورصيد القرار المرن -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <form method="GET" class="flex flex-wrap items-center gap-3">
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">المرحلة الدراسية:</label>
+                <select name="stage_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for s in stages %}
+                    <option value="{{ s.id }}" {% if s.id == stage.id %}selected{% endif %}>{{ s.program.department.name }} - {{ s.name }} ({{ s.program.name }} · {{ s.effective_system_display }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">العام الدراسي:</label>
+                <select name="academic_year_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for y in academic_years %}
+                    <option value="{{ y.id }}" {% if y.id == year.id %}selected{% endif %}>{{ y.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- محدد درجة القرار بمرونة فائقة: 5 درجات، 10 درجات، أو مخصص -->
+            <div>
+                <label class="block text-[11px] font-bold text-amber-900 mb-1">🎯 رصيد القرار المتاح للطالب:</label>
+                <select name="decision_limit" onchange="this.form.submit()" class="px-3.5 py-1.5 rounded-xl border-2 border-amber-400 text-xs font-black bg-amber-50 text-amber-950 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer shadow-sm">
+                    <option value="5" {% if decision_limit == 5 %}selected{% endif %}>⭐ 5 درجات (الضوابط العامة المعتمدة)</option>
+                    <option value="10" {% if decision_limit == 10 %}selected{% endif %}>🌟 10 درجات (القرار الاستثنائي الموسع)</option>
+                    <option value="8" {% if decision_limit == 8 %}selected{% endif %}>8 درجات</option>
+                    <option value="7" {% if decision_limit == 7 %}selected{% endif %}>7 درجات</option>
+                    <option value="6" {% if decision_limit == 6 %}selected{% endif %}>6 درجات</option>
+                </select>
+            </div>
+        </form>
+
+        {% if candidates %}
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="apply_all_smart">
+            <input type="hidden" name="decision_limit" value="{{ decision_limit }}">
+            <button type="submit" onclick="return confirm('هل أنت متأكد من تطبيق القرار الوزاري ({{ decision_limit }} درجات) على جميع الطلبة المستحقين؟')"
+                    class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-md transition flex items-center gap-2">
+                <span>⚡ تطبيق القرار الذكي ({{ decision_limit }} درجات) لكافة الطلبة ({{ candidates|length }} طالب)</span>
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    <!-- جدول الطلبة المستحقين لدرجات القرار -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+            <div>
+                <h2 class="font-black text-slate-900 text-base">الطلبة المؤهلون للاستفادة من درجات القرار (رصيد {{ decision_limit }} درجات)</h2>
+                <p class="text-xs text-slate-500 mt-0.5">الطلبة الذين لديهم مواد بدرجات حرجة ويمكن إنقاذهم للوصول إلى 50 (نجاح) برصيد حتى {{ decision_limit }} درجات</p>
+            </div>
+            <span class="px-3.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300">
+                المستحقون: {{ candidates|length }} طالب
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm">
+                <thead class="bg-slate-100 text-slate-700 text-xs font-bold uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="py-3 px-4">اسم الطالب</th>
+                        <th class="py-3 px-4">الرقم الجامعي</th>
+                        <th class="py-3 px-4">المواد المحتاجة للقرار والدرجة الحالية</th>
+                        <th class="py-3 px-4 text-center">مجموع العجز</th>
+                        <th class="py-3 px-4 text-center">الرصيد المتاح</th>
+                        <th class="py-3 px-4 text-center">الإجراء</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {% for c in candidates %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3.5 px-4 font-black text-slate-900">
+                            {{ c.enrollment.student.full_name }}
+                        </td>
+                        <td class="py-3.5 px-4 font-mono text-xs text-slate-600">
+                            {{ c.enrollment.student.student_id }}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex flex-wrap gap-2">
+                                {% for g in c.failing_grades %}
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">
+                                    <span>{{ g.subject.name }}:</span>
+                                    <span class="text-rose-600 font-black">{{ g.effective_final_grade|floatformat:0 }}</span>
+                                    <span class="text-slate-500 text-[10px] font-bold bg-white px-1.5 py-0.5 rounded border border-amber-300">(يحتاج {{ g.deficit_to_50 }} درجات)</span>
+                                </span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="font-black text-xs {% if c.can_be_fully_rescued %}text-emerald-700{% else %}text-amber-700{% endif %}">
+                                {{ c.needed_total }} درجات
+                            </span>
+                            {% if c.can_be_fully_rescued %}
+                            <span class="block text-[10px] text-emerald-600 font-bold">✓ كافٍ للنجاح التام</span>
+                            {% else %}
+                            <span class="block text-[10px] text-amber-600 font-bold">ينقذ جزئياً</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-black bg-purple-50 text-purple-700 border border-purple-200">
+                                حتى {{ decision_limit }} درجات
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <form method="POST" class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="apply_single">
+                                <input type="hidden" name="enrollment_id" value="{{ c.enrollment.id }}">
+                                <input type="hidden" name="decision_limit" value="{{ decision_limit }}">
+                                <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
+                                    تطبيق القرار للطالب
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="py-12 text-center text-slate-400 font-bold">
+                            لا يوجد أي طالب بحاجة إلى درجات القرار حالياً في هذه المرحلة ضمن رصيد ({{ decision_limit }} درجات).
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

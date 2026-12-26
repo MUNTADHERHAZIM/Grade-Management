@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+
+{% block title %}إنشاء كلية وقاعدة بيانات جديدة | مدير النظام{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">إنشاء كلية جديدة وتجهيز قاعدة بيانات معزولة</h1>
+            <p class="text-sm text-slate-500 mt-1">يقوم النظام تلقائياً بإنشاء قاعدة البيانات وتطبيق الترحيلات وتأسيس حساب المدير واختبار الاتصال</p>
+        </div>
+        <a href="{% url 'superadmin_dashboard' %}" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm transition">
+            إلغاء والعودة
+        </a>
+    </div>
+
+    <form method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 space-y-8">
+        {% csrf_token %}
+
+        <!-- القسم 1: بيانات الكلية الرسمية -->
+        <div>
+            <h2 class="text-base font-black text-slate-900 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+                <span>🏛️</span>
+                <span>بيانات الكلية الرسمية</span>
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم الكلية الرسمي بالعربية <span class="text-red-500">*</span></label>
+                    <input type="text" name="name" required placeholder="مثال: كلية الكنوز الجامعة الاهلية"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-medium">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الرمز البرمجي المعرّف (Slug/Code) <span class="text-red-500">*</span></label>
+                    <input type="text" name="code" required placeholder="مثال: kunooz"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono">
+                    <span class="text-[11px] text-slate-400">حروف إنجليزية صغيرة بدون مسافات، يُستخدم لتمييز اتصال الكلية.</span>
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الجامعة / الجهة التابعة</label>
+                    <input type="text" name="university_name" value="وزارة التعليم العالي والبحث العلمي"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-medium">
+                </div>
+            </div>
+        </div>
+
+        <!-- القسم 2: إعدادات قاعدة البيانات المستقلة -->
+        <div>
+            <h2 class="text-base font-black text-slate-900 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+                <span>🗄️</span>
+                <span>إعدادات قاعدة البيانات المعزولة (Database Isolation)</span>
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">محرك قاعدة البيانات</label>
+                    <select name="db_engine" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-medium bg-white">
+                        <option value="sqlite" selected>SQLite (قاعدة بيانات مستقلة لكل كلية)</option>
+                        <option value="postgresql">PostgreSQL (قاعدة بيانات مستقلة على خادم مهيأ)</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم قاعدة البيانات المخصصة (DB Name)</label>
+                    <input type="text" name="db_name" placeholder="اتركه فارغاً ليتم توليده تلقائياً مثل: college_kunooz_db"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">مضيف القاعدة (Host)</label>
+                    <input type="text" name="db_host" value="localhost"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">المنفذ (Port)</label>
+                    <input type="text" name="db_port" value="5432"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">مستخدم قاعدة البيانات (User)</label>
+                    <input type="text" name="db_user" value="postgres"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono">
+                </div>
+            </div>
+        </div>
+
+        <!-- القسم 3: حساب مدير الكلية الأولي -->
+        <div>
+            <h2 class="text-base font-black text-slate-900 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+                <span>👤</span>
+                <span>بيانات حساب مدير الكلية (College Admin)</span>
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل لمدير الكلية</label>
+                    <input type="text" name="admin_full_name" placeholder="مثال: د. أحمد علي"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-medium">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم للدخول <span class="text-red-500">*</span></label>
+                    <input type="text" name="admin_username" required placeholder="مثال: kunooz_admin"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-medium">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور الأولية <span class="text-red-500">*</span></label>
+                    <input type="password" name="admin_password" required placeholder="••••••••"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-medium">
+                </div>
+            </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+            <a href="{% url 'superadmin_dashboard' %}" class="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm transition">
+                إلغاء
+            </a>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm shadow-md transition">
+                🚀 إنشاء الكلية وتجهيز القاعدة فورياً
+            </button>
+        </div>
+    </form>
+
+</div>
+{% endblock %}

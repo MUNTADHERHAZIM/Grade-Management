@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>نسب النجاح في المواد قبل وبعد القرار - {{ stage.name }} - {{ year.name }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 15px;
+            color: #000;
+            background: #fff;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-bottom: 25px;
+        }
+        th, td {
+            border: 1px solid #000;
+            padding: 4px 6px;
+            text-align: center;
+        }
+        th {
+            background-color: #f1f5f9;
+            font-weight: 800;
+        }
+        .header-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 8px;
+            font-weight: bold;
+        }
+        .title-row {
+            background-color: #cbd5e1;
+            font-weight: 900;
+            font-size: 13px;
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0 !important;
+            }
+            body {
+                margin: 0 !important;
+                padding: 8mm 10mm !important;
+            }
+            a[href]::after {
+                content: none !important;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+
+    <div class="header-box">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            {% if profile.logo %}
+            <img src="{{ profile.logo.url }}" alt="شعار الكلية" style="height: 48px; width: 48px; object-fit: contain;">
+            {% endif %}
+            <div>
+                <div>{{ profile.university_name }}</div>
+                <div style="font-size: 14px; font-weight: 900;">{{ profile.college_name }}</div>
+            </div>
+        </div>
+        <div style="text-align: center;">
+            <div style="font-size: 14px; font-weight: 900;">تقرير نسب النجاح والإحصائيات الشاملة للمرحلة</div>
+            <div>للعام الدراسي {{ year.name }} - {{ semester.name }}</div>
+        </div>
+        <div style="text-align: left;">
+            <div>قسم: {{ stage.program.department.name }}</div>
+            <div>المرحلة: {{ stage.name }}</div>
+            <div style="font-size: 9px; color: #555;">{{ profile.study_title_format }}</div>
+        </div>
+    </div>
+
+    <!-- جدول ملخص إحصائيات الدفعة (KPI Summary Box) -->
+    {% if stats.cohort_summary %}
+    <table style="margin-bottom: 15px; border: 2px solid #000;">
+        <thead>
+            <tr style="background-color: #e2e8f0; font-weight: 900;">
+                <th style="padding: 4px;">إجمالي الطلبة</th>
+                <th style="padding: 4px;">الذكور</th>
+                <th style="padding: 4px;">الإناث</th>
+                <th style="padding: 4px;">نسبة نجاح الدور الأول</th>
+                <th style="padding: 4px;">نسبة نجاح الدور الثاني</th>
+                <th style="padding: 4px;">المستفيدون من القرار</th>
+                <th style="padding: 4px; background-color: #cbd5e1;">النسبة التراكمية العامة للنجاح</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr style="text-align: center; font-weight: bold; background-color: #fff;">
+                <td style="padding: 6px; font-size: 12px; font-weight: 900;">{{ stats.cohort_summary.total_students }} طالب</td>
+                <td style="padding: 6px;">{{ stats.cohort_summary.male_count }} ({{ stats.cohort_summary.male_percentage }}%)</td>
+                <td style="padding: 6px;">{{ stats.cohort_summary.female_count }} ({{ stats.cohort_summary.female_percentage }}%)</td>
+                <td style="padding: 6px; color: #0f766e; font-weight: 900;">{{ stats.cohort_summary.r1_pass_rate }}%</td>
+                <td style="padding: 6px; color: #b45309; font-weight: 900;">{{ stats.cohort_summary.r2_pass_rate }}%</td>
+                <td style="padding: 6px;">{{ stats.cohort_summary.decision_beneficiaries }} طالب</td>
+                <td style="padding: 6px; font-size: 13px; font-weight: 900; background-color: #f1f5f9; color: #166534;">{{ stats.cohort_summary.cumulative_pass_rate }}%</td>
+            </tr>
+        </tbody>
+    </table>
+    {% endif %}
+
+    <!-- قبل القرار -->
+    <table>
+        <thead>
+            <tr class="title-row">
+                <th colspan="11">نسب النجاح في المواد قبل القرار</th>
+            </tr>
+            <tr>
+                <th rowspan="2" style="text-align: right; width: 180px;">المادة</th>
+                <th colspan="3">الممتحنون</th>
+                <th colspan="3">الناجحون</th>
+                <th colspan="3">الراسبون</th>
+                <th rowspan="2" style="width: 70px;">نسبة النجاح</th>
+            </tr>
+            <tr>
+                <th style="width: 30px;">ذ</th>
+                <th style="width: 30px;">أ</th>
+                <th style="width: 35px;">مج</th>
+                <th style="width: 30px;">ذ</th>
+                <th style="width: 30px;">أ</th>
+                <th style="width: 35px;">مج</th>
+                <th style="width: 30px;">ذ</th>
+                <th style="width: 30px;">أ</th>
+                <th style="width: 35px;">مج</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in stats.before_decision %}
+            <tr>
+                <td style="text-align: right; font-weight: bold;">{{ s.subject_name }}</td>
+                <td>{{ s.exam_m }}</td>
+                <td>{{ s.exam_f }}</td>
+                <td style="font-weight: bold;">{{ s.exam_total }}</td>
+                <td>{{ s.pass_m }}</td>
+                <td>{{ s.pass_f }}</td>
+                <td style="font-weight: bold;">{{ s.pass_total }}</td>
+                <td>{{ s.fail_m }}</td>
+                <td>{{ s.fail_f }}</td>
+                <td style="font-weight: bold;">{{ s.fail_total }}</td>
+                <td style="font-weight: 900;">{{ s.pass_rate }}%</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- بعد القرار -->
+    <table>
+        <thead>
+            <tr class="title-row">
+                <th colspan="11">نسب النجاح في المواد بعد القرار</th>
+            </tr>
+            <tr>
+                <th rowspan="2" style="text-align: right; width: 180px;">المادة</th>
+                <th colspan="3">الممتحنون</th>
+                <th colspan="3">الناجحون</th>
+                <th colspan="3">الراسبون</th>
+                <th rowspan="2" style="width: 70px;">نسبة النجاح</th>
+            </tr>
+            <tr>
+                <th style="width: 30px;">ذ</th>
+                <th style="width: 30px;">أ</th>
+                <th style="width: 35px;">مج</th>
+                <th style="width: 30px;">ذ</th>
+                <th style="width: 30px;">أ</th>
+                <th style="width: 35px;">مج</th>
+                <th style="width: 30px;">ذ</th>
+                <th style="width: 30px;">أ</th>
+                <th style="width: 35px;">مج</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in stats.after_decision %}
+            <tr>
+                <td style="text-align: right; font-weight: bold;">{{ s.subject_name }}</td>
+                <td>{{ s.exam_m }}</td>
+                <td>{{ s.exam_f }}</td>
+                <td style="font-weight: bold;">{{ s.exam_total }}</td>
+                <td>{{ s.pass_m }}</td>
+                <td>{{ s.pass_f }}</td>
+                <td style="font-weight: bold;">{{ s.pass_total }}</td>
+                <td>{{ s.fail_m }}</td>
+                <td>{{ s.fail_f }}</td>
+                <td style="font-weight: bold;">{{ s.fail_total }}</td>
+                <td style="font-weight: 900;">{{ s.pass_rate }}%</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div style="margin-top: 30px; display: flex; flex-wrap: wrap; justify-content: space-around; align-items: flex-end; text-align: center; font-size: 11px; font-weight: bold; gap: 15px;">
+        {% for member in profile.get_committee_members %}
+        <div style="border-top: 1px solid #000; padding-top: 4px; min-width: 120px;">عضو اللجنة {{ forloop.counter }}: {{ member }}</div>
+        {% endfor %}
+        <div style="border-top: 1px solid #000; padding-top: 4px; min-width: 120px;">رئيس القسم: {{ stage.program.department.head_of_department }}</div>
+        <div style="border-top: 1px solid #000; padding-top: 4px; min-width: 120px;">رئيس اللجنة الامتحانية: {{ profile.exam_committee_head }}</div>
+        <div style="border-top: 1px solid #000; padding-top: 4px; min-width: 120px;">العميد: {{ profile.dean_name }}</div>
+    </div>
+
+    <!-- تذييل الطباعة الرسمي باسم المطور -->
+    <div style="margin-top: 25px; padding-top: 5px; border-top: 1px dashed #777; display: flex; justify-content: space-between; align-items: center; font-size: 9px; color: #444;">
+        <span>تاريخ وتوقيت الطباعة: {% now "Y-m-d H:i" %}</span>
+        <span style="font-weight: 800; letter-spacing: 0.5px;">تطوير وبرمجة النظام: MUNTADHER HAZIM</span>
+    </div>
+
+</body>
+</html>
+
+
+

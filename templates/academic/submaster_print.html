@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>قائمة درجات السعي Submaster - {{ subject.name }} - {{ stage.name }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 20px;
+            color: #000;
+            background: #fff;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-top: 15px;
+        }
+        th, td {
+            border: 1px solid #000;
+            padding: 4px 6px;
+            text-align: center;
+        }
+        th {
+            background-color: #f1f5f9;
+            font-weight: 800;
+        }
+        .header-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+        }
+        .text-right { text-align: right; }
+        .font-black { font-weight: 900; }
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 0 !important;
+            }
+            body {
+                margin: 0 !important;
+                padding: 8mm 10mm !important;
+            }
+            a[href]::after {
+                content: none !important;
+            }
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+
+    <div class="header-box">
+        <!-- يسار -->
+        <div class="text-right" style="min-width: 200px;">
+            <p><strong>المادة:</strong> {{ subject.name }}</p>
+            <p><strong>المرحلة:</strong> {{ stage.name }}</p>
+            <p><strong>عدد الوحدات:</strong> {{ subject.units }}</p>
+            <p><strong>العام الدراسي:</strong> {{ year.name }}</p>
+        </div>
+
+        <!-- وسط -->
+        <div style="text-align: center;">
+            <h2 style="margin: 0 0 5px 0;">قائمة درجات السعي Submaster</h2>
+            <p style="margin: 0;">وزارة التعليم العالي والبحث العلمي</p>
+        </div>
+
+        <!-- يمين -->
+        <div class="text-right" style="min-width: 200px;">
+            <h3 style="margin: 0 0 5px 0;">{{ profile.college_name }}</h3>
+            <p style="margin: 0 0 3px 0;"><strong>قسم:</strong> {{ stage.program.department.name }}</p>
+            <p style="margin: 0;"><strong>{{ profile.study_title_format }}</strong></p>
+        </div>
+    </div>
+
+    {% if system_type == 'BOLOGNA' %}
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 30px;">ت</th>
+                <th style="width: 200px;" class="text-right">اسم الطالب</th>
+                <th>حالة الطالب</th>
+                <th>التقييم التكويني (40)</th>
+                <th>اختبار منتصف الفصل (10)</th>
+                <th>الاختبار العملي النهائي</th>
+                <th>الاختبار النظري النهائي</th>
+                <th>نتيجة الاختبار النهائي (50)</th>
+                <th>النتيجة النهائية (100)</th>
+                <th>درجات المعالجة</th>
+                <th>النتيجة النهائية بعد المعالجة</th>
+                <th>حالة الحضور</th>
+                <th>حالة الدرجة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ r.index }}</td>
+                <td class="text-right font-bold">{{ r.student.full_name }}<br><small style="color:#64748b;">#{{ r.student.student_id }}</small></td>
+                <td>{{ r.student.get_status_display }}</td>
+                <td>{{ r.record.coursework_theory|default:"-" }}</td>
+                <td>{{ r.record.midterm_exam|default:"-" }}</td>
+                <td>{% if subject.has_practical %}{{ r.record.round1_practical|default:"-" }}{% else %}-{% endif %}</td>
+                <td>{{ r.record.round1_theory|default:"-" }}</td>
+                <td class="font-bold">{{ r.record.round1_exam_total|default:"-" }}</td>
+                <td class="font-bold">{{ r.record.grade_before_decision|default:"-" }}</td>
+                <td>{{ r.record.decision_applied|default:"0" }}</td>
+                <td class="font-bold">{{ r.record.effective_final_grade|default:"-" }}</td>
+                <td>{{ r.record.get_attendance_status_display }}</td>
+                <td class="font-bold">{% if r.record.effective_final_grade is not None %}{% if r.record.is_passed %}ناجح{% else %}راسب{% endif %}{% else %}-{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <table>
+        <thead>
+            <tr>
+                <th rowspan="2" style="width: 30px;">ت</th>
+                <th rowspan="2" style="width: 220px;" class="text-right">اسم الطالب</th>
+                <th colspan="3">درجة السعي</th>
+                <th colspan="3">{% if system_type == 'COURSES' %}الاختبار النهائي{% else %}الدور الأول{% endif %}</th>
+                {% if system_type != 'COURSES' %}
+                <th rowspan="2" style="width: 60px;">درجة الدور الأول</th>
+                <th colspan="3">الدور الثاني</th>
+                {% endif %}
+                <th rowspan="2" style="width: 60px;">الدرجة النهائية</th>
+                <th rowspan="2" style="width: 65px;">حالة الحضور</th>
+                <th rowspan="2" style="width: 100px;">الملاحظات</th>
+            </tr>
+            <tr>
+                <th>نظري</th>
+                <th>عملي</th>
+                <th>المجموع</th>
+                <th>نظري</th>
+                <th>عملي</th>
+                <th>المجموع</th>
+                {% if system_type != 'COURSES' %}
+                <th>نظري</th>
+                <th>عملي</th>
+                <th>المجموع</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ r.index }}</td>
+                <td class="text-right font-bold">{{ r.student.full_name }}</td>
+                <td>{{ r.record.coursework_theory|default:"-" }}</td>
+                <td>{{ r.record.coursework_practical|default:"-" }}</td>
+                <td class="font-bold">{{ r.record.coursework_total|default:"-" }}</td>
+                <td>{{ r.record.round1_theory|default:"-" }}</td>
+                <td>{{ r.record.round1_practical|default:"-" }}</td>
+                <td class="font-bold">{{ r.record.round1_exam_total|default:"-" }}</td>
+                {% if system_type != 'COURSES' %}
+                <td class="font-bold">{{ r.record.round1_final_grade|default:"-" }}</td>
+                <td>{{ r.record.round2_theory|default:"-" }}</td>
+                <td>{{ r.record.round2_practical|default:"-" }}</td>
+                <td class="font-bold">{{ r.record.round2_exam_total|default:"-" }}</td>
+                {% endif %}
+                <td class="font-bold">{{ r.record.effective_final_grade|default:"-" }}</td>
+                <td>{{ r.record.get_attendance_status_display }}</td>
+                <td>{{ r.record.notes|default:"" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <div style="margin-top: 35px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; text-align: center; font-size: 11px; font-weight: bold; gap: 12px;">
+        <div style="border-top: 1px solid #000; padding-top: 4px; min-width: 120px;">مدرس المادة: ........................</div>
+        {% for member in profile.get_committee_members %}
+        <div style="border-top: 1px solid #000; padding-top: 4px; min-width: 120px;">عضو اللجنة ({{ forloop.counter }}): {{ member }}</div>
+        {% endfor %}
+        <div style="border-top: 1px solid #000; padding-top: 4px; min-width: 120px;">رئيس القسم: {{ stage.program.department.head_of_department }}</div>
+        <div style="border-top: 1px solid #000; padding-top: 4px; min-width: 120px;">رئيس اللجنة الامتحانية: {{ profile.exam_committee_head }}</div>
+        <div style="border-top: 1px solid #000; padding-top: 4px; min-width: 120px;">العميد: {{ profile.dean_name }}</div>
+    </div>
+
+    <!-- تذييل الطباعة الرسمي باسم المطور -->
+    <div style="margin-top: 25px; padding-top: 5px; border-top: 1px dashed #777; display: flex; justify-content: space-between; align-items: center; font-size: 9px; color: #444;">
+        <span>تاريخ وتوقيت الطباعة: {% now "Y-m-d H:i" %}</span>
+        <span style="font-weight: 800; letter-spacing: 0.5px;">تطوير وبرمجة النظام: MUNTADHER HAZIM</span>
+    </div>
+
+</body>
+</html>

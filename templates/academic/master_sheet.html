@@ -1,0 +1,436 @@
+{% extends 'base.html' %}
+
+{% block title %}سجل الدرجات النهائية العام Master Sheet | {{ stage.name }} | {{ year.name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    .vertical-header {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        white-space: nowrap;
+        padding: 6px 2px;
+        font-size: 10px;
+        min-height: 70px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- شريط الفلاتر والتحكم والتصدير وإدارة المواد المرنة -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4 no-print">
+        <form method="GET" class="flex flex-wrap items-center gap-3">
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">المرحلة الدراسية:</label>
+                <select name="stage_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for s in stages %}
+                    <option value="{{ s.id }}" {% if s.id == stage.id %}selected{% endif %}>{{ s.program.department.name }} - {{ s.name }} ({{ s.program.name }} · {{ s.effective_system_display }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">الفصل / الكورس:</label>
+                <select name="semester_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    <option value="all" {% if show_all_semesters %}selected{% endif %}>جميع الفصول</option>
+                    {% for sem in semesters %}
+                    <option value="{{ sem.id }}" {% if not show_all_semesters and sem.id == semester.id %}selected{% endif %}>{{ sem.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">العام الدراسي:</label>
+                <select name="academic_year_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    {% for y in academic_years %}
+                    <option value="{{ y.id }}" {% if y.id == year.id %}selected{% endif %}>{{ y.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- البحث السريع في الماستر شيت -->
+            <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">البحث في السجل:</label>
+                <input type="text" id="masterSearchInput" oninput="filterMasterTable(this)" placeholder="🔍 بحث باسم الطالب..." 
+                       class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none w-44">
+            </div>
+        </form>
+
+        <div class="flex items-center flex-wrap gap-2">
+            <!-- إدارة وتعديل المواد بمرونة -->
+            <button type="button" onclick="openSubjectModal()"
+                    class="px-3.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
+                <span>⚡ إضافة / تعديل المواد</span>
+            </button>
+
+            <!-- تصدير Excel -->
+            <a href="?stage_id={{ stage.id }}&semester_id={% if show_all_semesters %}all{% else %}{{ semester.id }}{% endif %}&academic_year_id={{ year.id }}&export=excel"
+               class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition flex items-center gap-1.5 shadow">
+                <span>📊 تصدير Excel</span>
+            </a>
+            <!-- طباعة الشيت الرسمي A3 / Landscape -->
+            <a href="?stage_id={{ stage.id }}&semester_id={% if show_all_semesters %}all{% else %}{{ semester.id }}{% endif %}&academic_year_id={{ year.id }}&print=1" target="_blank"
+               class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition flex items-center gap-1.5 shadow">
+                <span>🖨️ طباعة الشيت العام (Control Sheet)</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- شيت الكنترول المجمع الرئيسي (مطابق تماماً لنموذج الصورة 2) -->
+    <div class="bg-white rounded-2xl border-2 border-slate-900 shadow-md p-6 overflow-hidden">
+        
+        <!-- الترويسة الرسمية الثلاثية -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 pb-4 border-b-2 border-slate-900 text-xs font-bold">
+            <!-- يمين -->
+            <div class="space-y-1 text-right">
+                <p class="text-sm font-black text-slate-900">{{ profile.university_name }}</p>
+                <p class="text-base font-black text-slate-950">{{ profile.college_name }}</p>
+                <p class="text-slate-600">اللجنة الامتحانية المركزية</p>
+            </div>
+
+            <!-- وسط: العنوان -->
+            <div class="text-center space-y-1">
+                <div class="inline-block p-1 bg-slate-100 rounded-full border border-slate-300 mb-1">
+                    <span class="text-xl">🏛️</span>
+                </div>
+                <h2 class="text-lg font-black text-slate-950 tracking-wide">
+                    سجل الدرجات العام (Master Sheet) / {% if show_all_semesters %}جميع الفصول{% else %}{{ semester.name|default:"-" }}{% endif %}
+                </h2>
+                <p class="text-xs font-bold text-slate-700">للعام الدراسي {{ year.name }} · <span class="text-brand-700">{{ system_display }}</span></p>
+            </div>
+
+            <!-- يسار -->
+            <div class="space-y-1 text-left md:text-left">
+                <p>قسم: <span class="font-black text-slate-900">{{ stage.program.department.name }}</span></p>
+                <p>المرحلة: <span class="font-black text-slate-900">{{ stage.name }}</span></p>
+                <p>{{ profile.study_title_format }}</p>
+            </div>
+        </div>
+
+        <!-- جدول الماستر شيت الدقيق المطابق للصورة 2 -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-center border-collapse border-2 border-slate-900 text-[11px]">
+                <thead>
+                    <!-- الصف الأول: الوحدات فوق كل مادة ممتدة على 3 أعمدة فرعية -->
+                    <tr class="bg-slate-200 text-slate-900 font-black">
+                        <th colspan="3" class="border border-slate-400 p-1 bg-slate-300">الوحدات</th>
+                        {% for s in subjects %}
+                        <th colspan="3" class="border border-slate-400 p-1 bg-blue-100/80 text-blue-950 font-black text-sm">
+                            {{ s.units }}
+                        </th>
+                        {% endfor %}
+                        <th colspan="9" class="border border-slate-400 p-1 bg-slate-300">النتائج والخلاصة</th>
+                    </tr>
+
+                    <!-- الصف الثاني: أسماء المواد وأسماء الأعمدة الرئيسية -->
+                    <tr class="bg-slate-100 text-slate-900 font-black">
+                        <th rowspan="2" class="border border-slate-400 p-2 w-8 bg-slate-200">التسلسل</th>
+                        <th rowspan="2" class="border border-slate-400 p-2 text-right min-w-[180px] bg-slate-200">اسم الطالب</th>
+                        <th rowspan="2" class="border border-slate-400 p-2 w-8 bg-slate-200">الجنس</th>
+                        
+                        <!-- المواد (تمتد كل مادة على 3 أعمدة) -->
+                        {% for s in subjects %}
+                        <th colspan="3" class="border border-slate-400 p-2 min-w-[130px] font-black text-slate-900 bg-slate-50 border-b-2 border-slate-400">
+                            {{ s.name }}
+                        </th>
+                        {% endfor %}
+
+                        <!-- أعمدة النتائج المعتمدة في الصورة 2 -->
+                        <th rowspan="2" class="border border-slate-400 p-1 w-12 bg-emerald-50 text-emerald-950 font-black">النتيجة</th>
+                        <th rowspan="2" class="border border-slate-400 p-1 w-14 bg-slate-200 font-black">المجموع</th>
+                        <th rowspan="2" class="border border-slate-400 p-1 w-16 bg-slate-300 text-slate-950 font-black text-xs">المعدل</th>
+                        <th rowspan="2" class="border border-slate-400 p-1 w-14 bg-slate-100 font-black">التقدير</th>
+                        <th rowspan="2" class="border border-slate-400 p-1 w-12 bg-slate-100 font-black text-brand-700">الترتيب</th>
+                        <th rowspan="2" class="border border-slate-400 p-1 w-16 bg-slate-100 font-bold text-[10px]">معدل التخرج</th>
+                        <th rowspan="2" class="border border-slate-400 p-1 w-14 bg-slate-100 font-bold text-[10px]">ترتيب التخرج</th>
+                        <th rowspan="2" class="border border-slate-400 p-1 w-14 bg-slate-100 font-bold text-[10px]">تقدير التخرج</th>
+                        <th rowspan="2" class="border border-slate-400 p-2 min-w-[140px] bg-slate-200">الملاحظات</th>
+                    </tr>
+
+                    <!-- الصف الثالث: الأعمدة الثلاثية تحت كل مادة حسب النظام الدراسي -->
+                    <tr class="bg-slate-100 text-slate-800 font-black border-b-2 border-slate-900">
+                        {% for s in subjects %}
+                            {% if system_type == 'BOLOGNA' %}
+                            <th class="border border-slate-400 p-1 w-10 text-[10px] bg-teal-50/50">السعي (50)</th>
+                            <th class="border border-slate-400 p-1 w-10 text-[10px] bg-blue-50/50">النهائي (50)</th>
+                            <th class="border border-slate-400 p-1 w-12 text-[10px] bg-emerald-50 font-black text-emerald-950">الاستحقاق</th>
+                            {% elif system_type == 'COURSES' %}
+                            <th class="border border-slate-400 p-1 w-10 text-[10px] bg-teal-50/50">السعي</th>
+                            <th class="border border-slate-400 p-1 w-10 text-[10px] bg-blue-50/50">النهائي</th>
+                            <th class="border border-slate-400 p-1 w-12 text-[10px] bg-emerald-50 font-black text-emerald-950">الدرجة النهائية</th>
+                            {% else %}
+                            <th class="border border-slate-400 p-1 w-10 text-[10px] bg-blue-50/50">الدور الأول</th>
+                            <th class="border border-slate-400 p-1 w-10 text-[10px] bg-amber-50/50">الدور الثاني</th>
+                            <th class="border border-slate-400 p-1 w-12 text-[10px] bg-teal-50 font-black text-teal-950">الاستحقاق</th>
+                            {% endif %}
+                        {% endfor %}
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-slate-400 font-medium">
+                    {% for row in student_rows %}
+                    <tr class="hover:bg-amber-50/40 transition">
+                        <!-- ت -->
+                        <td class="border border-slate-400 p-1.5 font-bold">{{ row.index }}</td>
+                        <!-- اسم الطالب -->
+                        <td class="border border-slate-400 p-1.5 text-right font-black text-slate-900 whitespace-nowrap">
+                            <a href="{% url 'student_result_card_view' row.enrollment.id %}" target="_blank" 
+                               class="hover:text-brand-600 transition flex items-center justify-between gap-1 group" 
+                               title="عرض بطاقة النتيجة الرسمية للطالب">
+                                <span>{{ row.student.full_name }}</span>
+                                <span class="text-[10px] text-brand-600 opacity-0 group-hover:opacity-100 transition">📄</span>
+                            </a>
+                        </td>
+                        <!-- الجنس (ذ / أ) -->
+                        <td class="border border-slate-400 p-1.5 font-bold">
+                            {% if row.student.gender == 'M' %}ذ{% else %}أ{% endif %}
+                        </td>
+
+                        <!-- خلايا المواد الثلاثية حسب النظام الدراسي -->
+                        {% for sg in row.subject_grades %}
+                            {% if system_type == 'BOLOGNA' or system_type == 'COURSES' %}
+                            <!-- 1. السعي -->
+                            <td class="border border-slate-400 p-1 text-[11px]">
+                                {% if sg.coursework is not None %}
+                                    {{ sg.coursework|floatformat:"-1" }}
+                                {% else %}
+                                    <span class="text-slate-300">-</span>
+                                {% endif %}
+                            </td>
+                            <!-- 2. الاختبار النهائي -->
+                            <td class="border border-slate-400 p-1 text-[11px]">
+                                {% if sg.final_exam is not None %}
+                                    {{ sg.final_exam|floatformat:"-1" }}
+                                {% else %}
+                                    <span class="text-slate-300">-</span>
+                                {% endif %}
+                            </td>
+                            {% else %}
+                            <!-- 1. الدور الأول -->
+                            <td class="border border-slate-400 p-1 text-[11px] {% if sg.r1_failed %}text-rose-600 font-bold bg-rose-50/30{% endif %}">
+                                {% if sg.round1 is not None %}
+                                    {{ sg.round1|floatformat:0 }}
+                                {% else %}
+                                    <span class="text-slate-300">-</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- 2. الدور الثاني -->
+                            <td class="border border-slate-400 p-1 text-[11px] {% if sg.r2_failed %}text-rose-600 font-bold bg-rose-50/30{% endif %}">
+                                {% if sg.round2 is not None %}
+                                    <span class="font-bold text-slate-900">{{ sg.round2|floatformat:0 }}</span>
+                                {% else %}
+                                    <span class="text-slate-300">-</span>
+                                {% endif %}
+                            </td>
+                            {% endif %}
+
+                            <!-- 3. الاستحقاق والقرار -->
+                            <td class="border border-slate-400 p-1 text-[11px] font-black {% if sg.is_decision %}bg-emerald-100 text-emerald-900{% elif sg.merit is not None and sg.merit >= 50 %}bg-teal-50/60 text-slate-900{% elif sg.merit is not None %}bg-rose-100 text-rose-900{% endif %}">
+                                {% if sg.merit is not None %}
+                                    {% if sg.is_decision %}
+                                        <span>{{ sg.merit|floatformat:0 }}*</span>
+                                    {% else %}
+                                        <span>{{ sg.merit|floatformat:0 }}</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-slate-300">-</span>
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+
+                        <!-- النتيجة (ناجح / منجز / مكمل / راسب) -->
+                        <td class="border border-slate-400 p-1.5 font-black text-xs">
+                            {% if 'ناجح' in row.enrollment.remarks or 'منجز' in row.enrollment.remarks or row.enrollment.final_result == 'PASSED_R1' or row.enrollment.final_result == 'PASSED_R2' or row.enrollment.final_result == 'PASSED_R1_DECISION' or row.enrollment.final_result == 'PASSED_R2_DECISION' %}
+                                <span class="text-emerald-700 bg-emerald-50 px-1 py-0.5 rounded">{% if system_type == 'COURSES' %}منجز{% else %}ناجح{% endif %}</span>
+                            {% elif row.enrollment.final_result == 'FAILED' %}
+                                <span class="text-rose-700 bg-rose-50 px-1 py-0.5 rounded">راسب</span>
+                            {% else %}
+                                <span class="text-amber-700 bg-amber-50 px-1 py-0.5 rounded">{% if system_type == 'COURSES' %}إعادة{% else %}مكمل{% endif %}</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- المجموع -->
+                        <td class="border border-slate-400 p-1.5 font-bold text-slate-900 bg-slate-50">
+                            {{ row.enrollment.total_raw_score|default:row.enrollment.calculated_average|floatformat:1 }}
+                        </td>
+
+                        <!-- المعدل (3 مراتب عشرية كما في الشيت العراقي 66.765) -->
+                        <td class="border border-slate-400 p-1.5 font-black text-slate-950 bg-slate-200 text-xs font-mono">
+                            {{ row.enrollment.calculated_average|floatformat:3 }}
+                        </td>
+
+                        <!-- التقدير -->
+                        <td class="border border-slate-400 p-1.5 font-bold text-slate-800">
+                            {{ row.enrollment.appreciation }}
+                        </td>
+
+                        <!-- الترتيب على المرحلة -->
+                        <td class="border border-slate-400 p-1.5 font-black text-brand-700 bg-slate-50">
+                            {{ row.enrollment.stage_rank|default:"-" }}
+                        </td>
+
+                        <!-- معدل التخرج -->
+                        <td class="border border-slate-400 p-1.5 text-slate-500 font-mono">
+                            {{ row.enrollment.graduation_average|default:"-" }}
+                        </td>
+
+                        <!-- ترتيب التخرج -->
+                        <td class="border border-slate-400 p-1.5 text-slate-500">
+                            -
+                        </td>
+
+                        <!-- تقدير التخرج -->
+                        <td class="border border-slate-400 p-1.5 text-slate-500">
+                            -
+                        </td>
+
+                        <!-- الملاحظات الرسمية -->
+                        <td class="border border-slate-400 p-1.5 font-bold text-slate-900 text-[10px] whitespace-nowrap">
+                            {{ row.enrollment.remarks }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="50" class="py-12 text-center text-slate-400 font-bold text-sm">
+                            لا توجد بيانات مسجلة في هذا الكورس والعام الدراسي حتى الآن.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- توقيعات اللجنة الامتحانية الرسمية في أسفل الشيت -->
+        <div class="mt-8 pt-6 border-t-2 border-slate-900 text-xs font-bold">
+            <p class="text-center mb-6 text-sm font-black text-slate-900">أعضاء اللجنة الامتحانية والمصادقات الرسمية:</p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 text-center">
+                {% for member in profile.get_committee_members %}
+                <div class="space-y-8">
+                    <p class="text-slate-500">عضو اللجنة {{ forloop.counter }}</p>
+                    <p class="border-t border-slate-400 pt-1 text-slate-900 font-bold">{{ member }}</p>
+                </div>
+                {% endfor %}
+                <div class="space-y-8">
+                    <p class="text-slate-500">رئيس القسم</p>
+                    <p class="border-t border-slate-400 pt-1 text-slate-900 font-bold">{{ stage.program.department.head_of_department }}</p>
+                </div>
+                <div class="space-y-8">
+                    <p class="text-slate-500">معاون العميد للشؤون العلمية</p>
+                    <p class="border-t border-slate-400 pt-1 text-slate-900 font-bold">{{ profile.vice_dean_name }}</p>
+                </div>
+                <div class="space-y-8">
+                    <p class="text-slate-500">عميد الكلية</p>
+                    <p class="border-t border-slate-400 pt-1 text-slate-900 font-bold">{{ profile.dean_name }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- الملاحظات والتعليمات الامتحانية كما في الهامش المرفق -->
+        <div class="mt-8 pt-4 border-t border-slate-300 text-[10px] text-slate-600 space-y-1">
+            <p class="font-bold text-slate-900">الملاحظات التنظيمية:</p>
+            <p>1. يمثل الحقل الأول إزاء كل مادة درجات الدور الأول والحقل الثاني درجات الدور الثاني والحقل الثالث درجة الاستحقاق والقرار.</p>
+            <p>2. ل = مقبول ، ط = متوسط ، جـ = جيد ، جـ جـ = جيد جداً ، أ = ممتاز ، * = درجة بقرار وزاري (5 درجات).</p>
+            <p>3. يتم احتساب المعدل بالأوزان: مجموع (الدرجة × عدد الوحدات) / مجموع الوحدات الكلية للمرحلة ومقرباً لثلاث مراتب عشرية.</p>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- نافذة Modal لإدارة المواد الدراسية بمرونة فائقة -->
+<div id="subjectModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 text-right space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 class="font-black text-slate-900 text-base flex items-center gap-2">
+                <span>📚 إدارة وتعديل المواد الدراسية في المرحلة</span>
+            </h3>
+            <button type="button" onclick="closeSubjectModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        </div>
+
+        <div class="space-y-4">
+            <!-- إضافة مادة جديدة -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <h4 class="font-bold text-slate-900 text-xs">➕ إضافة مادة دراسية جديدة للمرحلة ({{ stage.name }}):</h4>
+                <form method="POST" action="{% url 'quick_subject_action' %}" class="space-y-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_subject">
+                    <input type="hidden" name="stage_id" value="{{ stage.id }}">
+                    <input type="hidden" name="semester_id" value="{{ semester.id }}">
+                    <input type="hidden" name="redirect_url" value="{{ request.get_full_path }}">
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">اسم المادة:</label>
+                            <input type="text" name="name" required placeholder="مثال: الإدارة المالية" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">عدد الوحدات:</label>
+                            <input type="number" name="units" value="2" min="1" max="10" required class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="has_pr_modal" name="has_practical" class="rounded text-brand-600">
+                        <label for="has_pr_modal" class="text-xs font-bold text-slate-700">تتضمن جزء عملي (نظري + عملي)</label>
+                    </div>
+
+                    <button type="submit" class="w-full py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-bold text-xs shadow transition">
+                        حفظ وإضافة المادة للماستر شيت فوراً
+                    </button>
+                </form>
+            </div>
+
+            <!-- قائمة المواد الحالية للتعديل أو الحذف السريع -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <h4 class="font-bold text-slate-900 text-xs">📋 المواد المسجلة حالياً في المرحلة:</h4>
+                <div class="max-h-48 overflow-y-auto divide-y divide-slate-200">
+                    {% for sb in subjects %}
+                    <div class="py-2 flex items-center justify-between text-xs">
+                        <div>
+                            <span class="font-black text-slate-900">{{ sb.name }}</span>
+                            <span class="text-slate-500 font-bold">({{ sb.units }} وحدات)</span>
+                        </div>
+                        <form method="POST" action="{% url 'quick_subject_action' %}" onsubmit="return confirm('هل تريد حذف هذه المادة؟');" class="inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_subject">
+                            <input type="hidden" name="subject_id" value="{{ sb.id }}">
+                            <input type="hidden" name="redirect_url" value="{{ request.get_full_path }}">
+                            <button type="submit" class="text-rose-600 hover:text-rose-800 font-bold px-2 py-0.5 rounded hover:bg-rose-50 transition">
+                                حذف ✕
+                            </button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function openSubjectModal() {
+        document.getElementById('subjectModal').classList.remove('hidden');
+    }
+    function closeSubjectModal() {
+        document.getElementById('subjectModal').classList.add('hidden');
+    }
+
+    function filterMasterTable(input) {
+        const query = input.value.trim().toLowerCase();
+        const rows = document.querySelectorAll('tbody tr');
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            if (text.includes(query)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+</script>
+{% endblock %}

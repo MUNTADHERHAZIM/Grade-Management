@@ -1,0 +1,286 @@
+{% extends 'base.html' %}
+
+{% block title %}الأقسام والبرامج والمراحل الدراسية | {{ profile.college_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- الترويسة والأزرار والبحث السريع -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">إدارة الأقسام والبرامج والمراحل</h1>
+            <p class="text-sm text-slate-500 mt-1">
+                مرونة كاملة في إضافة، تعديل، وحذف الأقسام والمراحل الدراسية والمواد وربطها بالأنظمة الأكاديمية
+            </p>
+        </div>
+        <div class="flex items-center flex-wrap gap-2">
+            <!-- بحث سريع -->
+            <input type="text" id="deptSearchInput" oninput="filterDeptCards(this)" placeholder="🔍 بحث في الأقسام..." 
+                   class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none w-44">
+            
+            <button onclick="document.getElementById('addDeptModal').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs shadow transition flex items-center gap-1.5">
+                <span>➕ إضافة قسم علمي</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- شبكة الأقسام والبرامج التابعة لها -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="deptGrid">
+        {% for d in departments %}
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4 dept-card" data-name="{{ d.name }}" data-code="{{ d.code }}">
+            <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">{{ d.code }}</span>
+                        <h2 class="text-lg font-black text-slate-900">{{ d.name }}</h2>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">رئيس القسم: <span class="font-bold text-slate-800">{{ d.head_of_department|default:"غير محدد" }}</span></p>
+                </div>
+                <div class="flex items-center gap-1">
+                    <!-- تعديل القسم -->
+                    <button type="button" onclick="openEditDeptModal('{{ d.id }}', '{{ d.name }}', '{{ d.code }}', '{{ d.head_of_department }}')" 
+                            class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition" title="تعديل بيانات القسم">
+                        ✏️
+                    </button>
+                    <!-- حذف القسم -->
+                    <form method="POST" action="{% url 'department_edit_delete' %}" onsubmit="return confirm('هل أنت متأكد من حذف قسم ({{ d.name }}) وكافة برامجه ومواده؟');" class="inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete_dept">
+                        <input type="hidden" name="department_id" value="{{ d.id }}">
+                        <button type="submit" class="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition" title="حذف القسم">
+                            🗑️
+                        </button>
+                    </form>
+                    <button onclick="openProgramModal('{{ d.id }}', '{{ d.name }}')" class="px-2.5 py-1.5 rounded-lg bg-brand-50 text-brand-700 border border-brand-200 hover:bg-brand-100 text-xs font-bold transition mr-1">
+                        ➕ برنامج
+                    </button>
+                </div>
+            </div>
+
+            <!-- البرامج الأكاديمية التابعة للقسم -->
+            <div class="space-y-3">
+                <h3 class="text-xs font-black text-slate-600">البرامج والمراحل التابعة:</h3>
+                {% for p in d.programs.all %}
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-slate-900 text-sm">{{ p.name }}</span>
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full {% if p.system_type == 'ANNUAL' %}bg-amber-100 text-amber-800{% elif p.system_type == 'SEMESTER' %}bg-blue-100 text-blue-800{% elif p.system_type == 'COURSES' %}bg-teal-100 text-teal-800{% else %}bg-purple-100 text-purple-800{% endif %}">
+                            {{ p.get_system_type_display }}
+                        </span>
+                    </div>
+
+                    <!-- المراحل الدراسية في هذا البرنامج -->
+                    <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-200">
+                        {% for stg in p.stages.all %}
+                        <div class="inline-flex items-center rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 shadow-sm overflow-hidden group">
+                            <a href="{% url 'stage_subject_manage' stg.id %}" class="px-2.5 py-1 hover:text-brand-600 flex items-center gap-1.5 transition">
+                                <span>{{ stg.name }}</span>
+                                <span class="text-[10px] text-slate-400">({{ stg.subjects.count }} مواد)</span>
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-black {% if stg.effective_system_type == 'BOLOGNA' %}bg-purple-50 text-purple-700{% elif stg.effective_system_type == 'ANNUAL' %}bg-amber-50 text-amber-700{% elif stg.effective_system_type == 'COURSES' %}bg-teal-50 text-teal-700{% else %}bg-blue-50 text-blue-700{% endif %}">
+                                    {{ stg.effective_system_display }}
+                                </span>
+                            </a>
+                            <!-- تعديل المرحلة -->
+                            <button type="button" onclick="openEditStageModal('{{ stg.id }}', '{{ stg.name }}', '{{ stg.grading_system|default:'' }}')" class="px-1.5 py-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 border-r border-slate-200 transition" title="تعديل المرحلة والنظام الدراسي">
+                                ✏️
+                            </button>
+                            <!-- حذف المرحلة -->
+                            <form method="POST" action="{% url 'stage_edit_delete' %}" onsubmit="return confirm('هل تريد حذف مرحلة ({{ stg.name }})؟');" class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="delete_stage">
+                                <input type="hidden" name="stage_id" value="{{ stg.id }}">
+                                <button type="submit" class="px-1.5 py-1 text-rose-400 hover:text-rose-700 hover:bg-rose-50 border-r border-slate-200 transition" title="حذف المرحلة">
+                                    &times;
+                                </button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-xs text-slate-400 py-2">لا توجد برامج مضافة في هذا القسم بعد.</p>
+                {% endfor %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-span-2 bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-400 font-bold">
+            لا توجد أقسام مسجلة حتى الآن. أضف القسم الأول (مثل: إدارة الأعمال).
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+
+<!-- نافذة إضافة قسم Modal -->
+<div id="addDeptModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+            <h3 class="font-black text-slate-900 text-base">إضافة قسم علمي جديد</h3>
+            <button onclick="document.getElementById('addDeptModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+        </div>
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_department">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم القسم <span class="text-red-500">*</span></label>
+                <input type="text" name="name" required placeholder="مثال: إدارة الاعمال"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رمز القسم (الكود) <span class="text-red-500">*</span></label>
+                <input type="text" name="code" required placeholder="مثال: BA"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رئيس القسم</label>
+                <input type="text" name="head_of_department" placeholder="اسم رئيس القسم"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('addDeptModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow">حفظ القسم</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة تعديل قسم Modal -->
+<div id="editDeptModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+            <h3 class="font-black text-slate-900 text-base">تعديل بيانات القسم</h3>
+            <button onclick="document.getElementById('editDeptModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+        </div>
+        <form method="POST" action="{% url 'department_edit_delete' %}" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="edit_dept">
+            <input type="hidden" name="department_id" id="editDeptId">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم القسم <span class="text-red-500">*</span></label>
+                <input type="text" name="name" id="editDeptName" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رمز القسم (الكود) <span class="text-red-500">*</span></label>
+                <input type="text" name="code" id="editDeptCode" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رئيس القسم</label>
+                <input type="text" name="head_of_department" id="editDeptHead" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none">
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('editDeptModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow">حفظ التعديلات</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة تعديل المرحلة Modal -->
+<div id="editStageModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+            <h3 class="font-black text-slate-900 text-base">تعديل المرحلة والنظام الدراسي</h3>
+            <button onclick="document.getElementById('editStageModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+        </div>
+        <form method="POST" action="{% url 'stage_edit_delete' %}" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="edit_stage">
+            <input type="hidden" name="stage_id" id="editStageId">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">مسمى المرحلة <span class="text-red-500">*</span></label>
+                <input type="text" name="name" id="editStageName" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">النظام الدراسي لهذه المرحلة</label>
+                <select name="grading_system" id="editStageSystem" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white focus:outline-none">
+                    <option value="">افتراضي حسب البرنامج الأكاديمي</option>
+                    <option value="BOLOGNA">مسار بولونيا (التكويني 40 + منتصف 10 + النهائي 50)</option>
+                    <option value="SEMESTER">النظام الفصلي / الكورسات (سعي + دور أول + دور ثاني)</option>
+                    <option value="ANNUAL">النظام السنوي (سعي سنوي + دور أول + دور ثاني)</option>
+                    <option value="COURSES">نظام المقررات (سعي + نهائي بدون دور ثاني)</option>
+                </select>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('editStageModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow">حفظ التعديلات</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة إضافة برنامج Modal -->
+<div id="addProgramModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+            <h3 class="font-black text-slate-900 text-base">إضافة برنامج دراسي إلى <span id="modalDeptName"></span></h3>
+            <button onclick="document.getElementById('addProgramModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+        </div>
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_program">
+            <input type="hidden" name="department_id" id="modalDeptId">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم البرنامج <span class="text-red-500">*</span></label>
+                <input type="text" name="program_name" required placeholder="مثال: بكالوريوس إدارة الاعمال"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">النظام الدراسي المعتمد</label>
+                <select name="system_type" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white">
+                    <option value="SEMESTER" selected>النظام الفصلي / الكورسات (الكورس الأول والثاني)</option>
+                    <option value="ANNUAL">النظام السنوي (مراحل سنوية وامتحانات نهاية السنة)</option>
+                    <option value="COURSES">نظام المقررات (مقررات وساعات معتمدة)</option>
+                    <option value="BOLOGNA">مسار بولونيا (وحدات ECTS وتقييم تكويني)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">عدد المراحل الدراسية</label>
+                <input type="number" name="stages_count" value="4" min="1" max="6"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('addProgramModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow">إنشاء البرنامج والمراحل آلياً</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openProgramModal(deptId, deptName) {
+        document.getElementById('modalDeptId').value = deptId;
+        document.getElementById('modalDeptName').innerText = deptName;
+        document.getElementById('addProgramModal').classList.remove('hidden');
+    }
+
+    function openEditDeptModal(deptId, name, code, head) {
+        document.getElementById('editDeptId').value = deptId;
+        document.getElementById('editDeptName').value = name;
+        document.getElementById('editDeptCode').value = code;
+        document.getElementById('editDeptHead').value = head;
+        document.getElementById('editDeptModal').classList.remove('hidden');
+    }
+
+    function openEditStageModal(stageId, name, gradingSystem) {
+        document.getElementById('editStageId').value = stageId;
+        document.getElementById('editStageName').value = name;
+        const sysSelect = document.getElementById('editStageSystem');
+        if (sysSelect) sysSelect.value = gradingSystem || '';
+        document.getElementById('editStageModal').classList.remove('hidden');
+    }
+
+    function filterDeptCards(input) {
+        const query = input.value.trim().toLowerCase();
+        const cards = document.querySelectorAll('#deptGrid .dept-card');
+        cards.forEach(card => {
+            const name = (card.getAttribute('data-name') || '').toLowerCase();
+            const code = (card.getAttribute('data-code') || '').toLowerCase();
+            if (name.includes(query) || code.includes(query)) {
+                card.style.display = '';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+
+{% block title %}لوحة مدير النظام المركزي | إدارة الكليات والمنصة{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- الترويسة الرئيسية -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">لوحة تحكم مدير النظام المركزي</h1>
+            <p class="text-sm text-slate-500 mt-1">الإشراف العام على الكليات، إنشاء قواعد البيانات المعزولة، إدارة الصلاحيات ومراقبة النظام</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{% url 'superadmin_college_create' %}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm shadow-md transition">
+                <span>➕ إنشاء كلية وقاعدة بيانات جديدة</span>
+            </a>
+            <a href="{% url 'superadmin_audit_logs' %}" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm transition">
+                <span>📋 سجل التدقيق</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- بطاقات الإحصائيات العامة (KPIs) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-slate-400">إجمالي الكليات</p>
+                <h3 class="text-2xl font-black text-slate-900 mt-1">{{ total_colleges }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl font-bold">
+                🏛️
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-slate-400">الكليات النشطة</p>
+                <h3 class="text-2xl font-black text-emerald-600 mt-1">{{ active_colleges }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl font-bold">
+                ✅
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-slate-400">قواعد البيانات المجهزة</p>
+                <h3 class="text-2xl font-black text-brand-600 mt-1">{{ provisioned_colleges }} / {{ total_colleges }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-xl font-bold">
+                🗄️
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-slate-400">مستخدمو المنصة</p>
+                <h3 class="text-2xl font-black text-purple-600 mt-1">{{ users_count }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl font-bold">
+                👥
+            </div>
+        </div>
+    </div>
+
+    <!-- جدول الكليات المسجلة وقواعد بياناتها المستقلة -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+            <div>
+                <h2 class="font-black text-slate-900 text-lg">سجل الكليات وقواعد البيانات المعزولة</h2>
+                <p class="text-xs text-slate-500 mt-0.5">كل كلية تعمل على قاعدة بيانات مستقلة تماماً وفق معمارية العزل الصارم</p>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm">
+                <thead class="bg-slate-100 text-slate-700 text-xs font-bold uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="py-3.5 px-4">اسم الكلية</th>
+                        <th class="py-3.5 px-4">المعرف البرمجي</th>
+                        <th class="py-3.5 px-4">قاعدة البيانات المعزولة</th>
+                        <th class="py-3.5 px-4">المحرك</th>
+                        <th class="py-3.5 px-4">حالة التجهيز</th>
+                        <th class="py-3.5 px-4">الحالة</th>
+                        <th class="py-3.5 px-4">آخر نسخة احتياطية</th>
+                        <th class="py-3.5 px-4 text-center">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for c in colleges %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 font-bold text-slate-900 flex items-center gap-2">
+                            <span>🏛️</span>
+                            <span>{{ c.name }}</span>
+                        </td>
+                        <td class="py-3.5 px-4 font-mono text-xs text-slate-600">{{ c.code }}</td>
+                        <td class="py-3.5 px-4">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                                🗄️ {{ c.db_name }}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                {{ c.get_db_engine_display }}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            {% if c.is_provisioned %}
+                                <span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                    ● سليم وجاهز
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center gap-1 text-xs font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200" title="{{ c.provisioning_error }}">
+                                    ⚠️ غير مكتمل التجهيز
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            {% if c.is_active %}
+                                <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">مفعّلة</span>
+                            {% else %}
+                                <span class="text-xs font-bold text-slate-500 bg-slate-200 px-2.5 py-1 rounded-lg">معطّلة</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-slate-500">
+                            {{ c.last_backup_at|date:"Y-m-d H:i"|default:"لا يوجد بعد" }}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                                <!-- تعديل بيانات الكلية -->
+                                <a href="{% url 'superadmin_college_edit' c.id %}" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition flex items-center gap-1 shadow-sm" title="تعديل بيانات الكلية وقاعدة البيانات">
+                                    ✏️ تعديل
+                                </a>
+                                <!-- فحص الاتصال -->
+                                <a href="{% url 'superadmin_college_test' c.id %}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition" title="فحص الاتصال الفعلي">
+                                    🔌 فحص
+                                </a>
+                                <!-- نسخ احتياطي -->
+                                <a href="{% url 'superadmin_college_backup' c.id %}" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition" title="نسخ احتياطي مستقل">
+                                    💾 نسخ
+                                </a>
+                                <!-- معاينة الكلية -->
+                                <a href="{% url 'superadmin_college_inspect' c.id %}" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition" title="معاينة بيانات الكلية">
+                                    👁️ معاينة
+                                </a>
+                                <!-- تفعيل / تعطيل -->
+                                <a href="{% url 'superadmin_college_toggle' c.id %}" class="px-2.5 py-1 rounded-lg {% if c.is_active %}bg-rose-50 hover:bg-rose-100 text-rose-700{% else %}bg-emerald-50 hover:bg-emerald-100 text-emerald-700{% endif %} text-xs font-bold transition">
+                                    {% if c.is_active %}تعطيل{% else %}تفعيل{% endif %}
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="py-8 text-center text-slate-400">
+                            لا توجد أي كليات مسجلة حالياً. انقر على "إنشاء كلية وقاعدة بيانات جديدة" للبدء.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- سجل العمليات والتدقيق الأخير -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h3 class="font-bold text-slate-900 text-base mb-3 flex items-center gap-2">
+            <span>🛡️</span>
+            <span>آخر العمليات المسجلة في سجل التدقيق الأمني (Audit Logs)</span>
+        </h3>
+        <div class="divide-y divide-slate-100 text-xs">
+            {% for log in recent_logs %}
+            <div class="py-2.5 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="font-bold text-slate-800">{{ log.action }}</span>
+                    {% if log.college %}<span class="text-slate-500">({{ log.college.name }})</span>{% endif %}
+                    <span class="text-slate-400">بواسطة: {{ log.user.username|default:"النظام" }}</span>
+                </div>
+                <div class="flex items-center gap-3 text-slate-400">
+                    <span>IP: {{ log.ip_address|default:"-" }}</span>
+                    <span>{{ log.timestamp|date:"Y-m-d H:i" }}</span>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-slate-400 py-3">لا توجد سجلات مسجلة بعد.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}

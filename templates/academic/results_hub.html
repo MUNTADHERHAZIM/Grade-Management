@@ -1,0 +1,684 @@
+{% extends 'base.html' %}
+
+{% block title %}مركز نتائج الطلبة والوثائق الرسمية | {{ stage.name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6 pb-20">
+
+    <!-- شريط التصفية والبحث والطباعة المجمعة -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4 no-print">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+                <span class="p-1.5 rounded-lg bg-brand-50 text-brand-700 font-bold">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                </span>
+                <div>
+                    <h2 class="text-sm font-black text-slate-800">تصفية وفلترة نتائج الطلبة والطباعة</h2>
+                    <p class="text-[11px] text-slate-500">اختر المعايير المطلوبة لتصفية النتائج وطباعة الوثائق الرسمية للمجموعة المحددة</p>
+                </div>
+            </div>
+
+            <div class="flex items-center flex-wrap gap-2">
+                <!-- طباعة كافة نتائج المرحلة دفعة واحدة (نسختين A4) -->
+                <a href="{% url 'batch_print_results_view' %}?{{ request.GET.urlencode }}&layout=twin" target="_blank"
+                   class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow flex items-center gap-1.5 transition"
+                   title="طباعة كافة نتائج طلبة المرحلة: نسختان متطابقتان في كل ورقة A4">
+                    <span>🖨️ طباعة النتائج المفلترة (نسختين A4)</span>
+                </a>
+
+                <!-- طباعة كافة نتائج المرحلة دفعة واحدة (نسخة مفردة A4) -->
+                <a href="{% url 'batch_print_results_view' %}?{{ request.GET.urlencode }}&layout=single" target="_blank"
+                   class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-sm flex items-center gap-1.5 transition"
+                   title="طباعة كافة نتائج طلبة المرحلة: نسخة واحدة كاملة في كل ورقة A4">
+                    <span>📄 طباعة (نسخة مفردة)</span>
+                </a>
+            </div>
+        </div>
+
+        <form method="GET" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                <!-- فلتر القسم الأكاديمي -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">القسم الأكاديمي:</label>
+                    <select name="department_id" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">جميع الأقسام</option>
+                        {% for d in departments %}
+                        <option value="{{ d.id }}" {% if selected_dept == d.id %}selected{% endif %}>{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- المرحلة الدراسية -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">المرحلة الدراسية:</label>
+                    <select name="stage_id" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        {% for s in stages %}
+                        <option value="{{ s.id }}" {% if s.id == stage.id %}selected{% endif %}>{{ s.program.department.name }} - {{ s.name }} ({{ s.program.name }} · {{ s.effective_system_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- الفصل / الكورس -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">الفصل / الكورس:</label>
+                    <select name="semester_id" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        {% for sem in semesters %}
+                        <option value="{{ sem.id }}" {% if sem.id == semester.id %}selected{% endif %}>{{ sem.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- العام الدراسي -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">العام الدراسي:</label>
+                    <select name="academic_year_id" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        {% for y in academic_years %}
+                        <option value="{{ y.id }}" {% if y.id == year.id %}selected{% endif %}>{{ y.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- فلتر الجنس -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">الجنس:</label>
+                    <select name="gender" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">الكل (ذكور وإناث)</option>
+                        <option value="M" {% if selected_gender == 'M' %}selected{% endif %}>ذكر</option>
+                        <option value="F" {% if selected_gender == 'F' %}selected{% endif %}>أنثى</option>
+                    </select>
+                </div>
+
+                <!-- فلتر نوع الدراسة -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">نوع الدراسة:</label>
+                    <select name="study_type_id" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">جميع الدراسات</option>
+                        {% for st in study_types %}
+                        <option value="{{ st.id }}" {% if selected_study == st.id %}selected{% endif %}>{{ st.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- فلتر حالة النتيجة -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">حالة النتيجة:</label>
+                    <select name="result_status" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">كافة النتائج</option>
+                        <option value="PASSED" {% if selected_result == 'PASSED' %}selected{% endif %}>الناجحون فقط</option>
+                        <option value="FAILED" {% if selected_result == 'FAILED' %}selected{% endif %}>الراسبون / المكملون</option>
+                        <option value="WITHHELD" {% if selected_result == 'WITHHELD' %}selected{% endif %}>المحجوبون فقط</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- صف البحث والإلغاء -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div class="flex items-center gap-2 flex-1 max-w-md">
+                    <input type="text" name="q" value="{{ search_q }}" placeholder="🔍 بحث بالاسم أو الرقم الجامعي..."
+                           class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <button type="submit" class="px-4 py-1.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs transition shadow-sm">
+                        بحث
+                    </button>
+                </div>
+
+                {% if has_active_filters %}
+                <a href="{% url 'results_hub_view' %}?stage_id={{ stage.id }}" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1">
+                    <span>✖️</span> إلغاء الفلاتر
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- بطاقات الإحصائيات السريعة للنتائج -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 no-print">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-slate-500">إجمالي طلبة المرحلة</p>
+                <p class="text-2xl font-black text-slate-900 mt-1">{{ total_count }}</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg font-black">
+                👥
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-emerald-600">الناجحون</p>
+                <p class="text-2xl font-black text-emerald-700 mt-1">{{ passed_count }}</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-black">
+                ✅
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-rose-600">الراسبون / المكملون</p>
+                <p class="text-2xl font-black text-rose-700 mt-1">{{ failed_count }}</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg font-black">
+                ⚠️
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-bold text-amber-600">النتائج المحجوبة</p>
+                <p class="text-2xl font-black text-amber-700 mt-1">{{ withheld_count }}</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg font-black">
+                🔒
+            </div>
+        </div>
+    </div>
+
+    <!-- جدول نتائج الطلبة والتحكم بالطباعة والحجب -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+            <div>
+                <h3 class="font-black text-slate-900 text-base">سجل إعلان نتائج ووثائق الطلبة</h3>
+                <p class="text-xs text-slate-500 mt-0.5">يمكنك تحديد الطلبة بشكل فردي أو جماعي للطباعة المجمعة، حجب الدرجات، أو حذف القيود</p>
+            </div>
+            <div class="text-xs font-bold text-slate-500 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                المسجلين حالياً: <span class="text-brand-700 font-black">{{ enrollments.count }}</span> طالب
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-center border-collapse text-xs" id="resultsTable">
+                <thead>
+                    <tr class="bg-slate-100 text-slate-900 font-black border-b border-slate-300">
+                        <!-- خانة تحديد الكل -->
+                        <th class="p-3 w-10 text-center">
+                            <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" 
+                                   class="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
+                                   title="تحديد الكل / إلغاء تحديد الكل">
+                        </th>
+                        <th class="p-3 w-10">ت</th>
+                        <th class="p-3 text-right">اسم الطالب الرباعي</th>
+                        <th class="p-3 w-28">الرقم الجامعي</th>
+                        <th class="p-3 w-24">النتيجة</th>
+                        <th class="p-3 w-20">المعدل</th>
+                        <th class="p-3 w-20">التقدير</th>
+                        <th class="p-3 w-16">الترتيب</th>
+                        <th class="p-3 w-32">حالة الحجب</th>
+                        <th class="p-3 w-64 text-center">إجراءات الطباعة والوثائق</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 font-medium">
+                    {% for enr in enrollments %}
+                    <tr class="hover:bg-slate-50 transition student-row" id="row_{{ enr.id }}" data-name="{{ enr.student.full_name }}" data-id="{{ enr.student.student_id }}">
+                        <!-- خانة اختيار الطالب -->
+                        <td class="p-3 text-center">
+                            <input type="checkbox" name="selected_enrollments" value="{{ enr.id }}" onchange="updateSelectionState()" 
+                                   class="student-checkbox w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer">
+                        </td>
+                        <td class="p-3 font-bold text-slate-500">{{ forloop.counter }}</td>
+                        <td class="p-3 text-right font-black text-slate-900">
+                            {{ enr.student.full_name }}
+                            {% if enr.is_withheld %}
+                            <span class="inline-block mr-2 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                🔒 محجوبة: {{ enr.withheld_reason|default:"إداري" }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="p-3 font-mono text-slate-600 font-bold">{{ enr.student.student_id }}</td>
+                        
+                        <!-- النتيجة -->
+                        <td class="p-3 font-black">
+                            {% if 'ناجح' in enr.remarks or enr.final_result in 'PASSED_R1 PASSED_R2' %}
+                                <span class="text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">ناجح</span>
+                            {% else %}
+                                <span class="text-rose-700 bg-rose-50 px-2 py-1 rounded-lg border border-rose-200">راسب</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- المعدل والتقدير -->
+                        <td class="p-3 font-black font-mono text-slate-900">{{ enr.calculated_average|floatformat:3 }}</td>
+                        <td class="p-3 font-bold text-slate-700">{{ enr.appreciation }}</td>
+                        <td class="p-3 font-black text-brand-700">{{ enr.stage_rank|default:"-" }}</td>
+
+                        <!-- حالة الحجب والتحكم -->
+                        <td class="p-3">
+                            {% if enr.is_withheld %}
+                            <button type="button" onclick="openWithholdModal('{{ enr.id }}', '{{ enr.student.full_name|escapejs }}', true, '{{ enr.withheld_reason|escapejs }}')"
+                                    class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold text-[11px] transition">
+                                🔒 محجوبة (إلغاء)
+                            </button>
+                            {% else %}
+                            <button type="button" onclick="openWithholdModal('{{ enr.id }}', '{{ enr.student.full_name|escapejs }}', false, '')"
+                                    class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 border border-slate-200 font-bold text-[11px] transition">
+                                🔓 معلنة (حجب)
+                            </button>
+                            {% endif %}
+                        </td>
+
+                        <!-- أزرار الطباعة والوثائق -->
+                        <td class="p-3 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <!-- نسختين متجاورتين A4 (النموذج المعتمد) -->
+                                <a href="{% url 'student_result_card_view' enr.id %}?layout=twin" target="_blank"
+                                   class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-[11px] border border-brand-200 transition"
+                                   title="طباعة بطاقتين متجاورتين في ورقة A4 واحدة (الأصل + نسخة الحفظ)">
+                                    📑 نسختين A4
+                                </a>
+
+                                <!-- ورقة مفردة A4 -->
+                                <a href="{% url 'student_result_card_view' enr.id %}?layout=single" target="_blank"
+                                   class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] border border-slate-300 transition"
+                                   title="طباعة بطاقة كاملة في صفحة A4 واحدة">
+                                    📄 مفردة
+                                </a>
+
+                                <!-- حذف قيد الطالب الفردي -->
+                                <button type="button" onclick="openSingleDeleteModal('{{ enr.id }}', '{{ enr.student.full_name|escapejs }}')"
+                                        class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold text-[11px] border border-red-200 transition"
+                                        title="حذف قيد هذا الطالب من المرحلة">
+                                    🗑️
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="py-12 text-center text-slate-400 font-bold text-sm">
+                            لا توجد نتائج مسجلة في هذه المرحلة حتى الآن.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- شريط الإجراءات الجماعية العائم (يظهر تلقائياً عند تحديد طالب أو أكثر) -->
+<div id="bulkActionBar" class="fixed bottom-6 inset-x-4 max-w-5xl mx-auto z-40 hidden transition-all duration-300">
+    <div class="bg-slate-900/95 backdrop-blur-md text-white p-4 rounded-2xl shadow-2xl border border-slate-700 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-brand-500 text-white font-black text-xs flex items-center justify-center shadow" id="selectedCountBadge">0</span>
+            <div>
+                <p class="text-xs font-bold text-white" id="selectedCountText">تم تحديد 0 طالب</p>
+                <p class="text-[10px] text-slate-400">يمكنك تطبيق الطباعة أو الحجب أو الحذف على جميع المحددين</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center flex-wrap gap-2">
+            <!-- طباعة المحدد نسختين A4 -->
+            <button type="button" onclick="submitBatchPrint('twin')" 
+                    class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition"
+                    title="طباعة بطاقات الطلبة المحددين: نسختين في ورقة A4 واحدة">
+                <span>📑 طباعة المحدد (نسختين A4)</span>
+            </button>
+
+            <!-- طباعة المحدد نسخة مفردة A4 -->
+            <button type="button" onclick="submitBatchPrint('single')" 
+                    class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600 flex items-center gap-1.5 transition"
+                    title="طباعة بطاقات الطلبة المحددين: نسخة كاملة في ورقة A4">
+                <span>📄 طباعة المحدد (مفردة A4)</span>
+            </button>
+
+            <!-- حجب درجات المحدد -->
+            <button type="button" onclick="openBulkWithholdModal()" 
+                    class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition">
+                <span>🔒 حجب المحدد</span>
+            </button>
+
+            <!-- إلغاء حجب المحدد -->
+            <button type="button" onclick="submitBulkUnwithhold()" 
+                    class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition">
+                <span>🔓 إلغاء حجب المحدد</span>
+            </button>
+
+            <!-- حذف المحدد -->
+            <button type="button" onclick="openBulkDeleteModal()" 
+                    class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition">
+                <span>🗑️ حذف المحدد</span>
+            </button>
+
+            <!-- إلغاء التحديد -->
+            <button type="button" onclick="clearAllSelections()" 
+                    class="text-slate-400 hover:text-white text-xs font-bold px-2 py-1 transition">
+                ✕ إلغاء التحديد
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- نموذج مخفي لتنفيذ الطباعة الجماعية للطلبة المحددين -->
+<form id="bulkPrintForm" method="POST" action="{% url 'batch_print_results_view' %}" target="_blank" class="hidden">
+    {% csrf_token %}
+    <input type="hidden" name="stage_id" value="{{ stage.id }}">
+    <input type="hidden" name="academic_year_id" value="{{ year.id }}">
+    <input type="hidden" name="semester_id" value="{{ semester.id }}">
+    <input type="hidden" name="layout" id="bulkPrintLayout" value="twin">
+    <input type="hidden" name="enrollment_ids" id="bulkPrintEnrollmentIds" value="">
+</form>
+
+<!-- نموذج مخفي عام لتنفيذ الإجراءات الجماعية (حجب / إلغاء حجب / حذف) -->
+<form id="bulkActionForm" method="POST" action="{% url 'bulk_enrollment_actions' %}" class="hidden">
+    {% csrf_token %}
+    <input type="hidden" name="action" id="bulkFormAction" value="">
+    <input type="hidden" name="enrollment_ids" id="bulkFormEnrollmentIds" value="">
+    <input type="hidden" name="withheld_reason" id="bulkFormReason" value="">
+    <input type="hidden" name="redirect_url" value="{{ request.get_full_path }}">
+</form>
+
+<!-- نافذة Modal لإدارة حجب النتيجة الفردي -->
+<div id="withholdModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-right space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 class="font-black text-slate-900 text-sm flex items-center gap-2" id="withholdModalTitle">
+                🔒 إدارة حجب نتيجة الطالب
+            </h3>
+            <button type="button" onclick="closeWithholdModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        </div>
+
+        <form method="POST" id="withholdForm" action="">
+            {% csrf_token %}
+            <input type="hidden" name="redirect_url" value="{{ request.get_full_path }}">
+            
+            <p class="text-xs text-slate-700 font-bold mb-3">
+                الطالب: <span id="withholdStudentName" class="text-brand-700 font-black"></span>
+            </p>
+
+            <div id="withholdReasonBox" class="space-y-1.5 mb-4">
+                <label class="block text-[11px] font-bold text-slate-600">سبب حجب الدرجات:</label>
+                <select name="withheld_reason" id="withheldReasonSelect" onchange="checkCustomReason(this, 'customReasonInput')" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    <option value="براءة ذمة مالية وأجور دراسية متبقية">أجور دراسية متبقية / قسط دراسي</option>
+                    <option value="نقص في الوثائق الرسمية والمستمسكات">نقص وثائق ومستمسكات رسمية</option>
+                    <option value="مطلوب للمكتبة المركزية">مطلوب للكتب والمكتبة المركزية</option>
+                    <option value="حجب بقرار إداري من عمادة الكلية">قرار إداري من العمادة</option>
+                    <option value="custom">سبب مخصص آخر...</option>
+                </select>
+                <input type="text" id="customReasonInput" name="custom_reason" placeholder="اكتب السبب المخصص..." 
+                       class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold hidden mt-2 focus:outline-none">
+            </div>
+
+            <p class="text-[11px] text-slate-500 mb-4" id="withholdDesc">
+                * عند حجب النتيجة، لن يتمكن الطالب من استلام بطاقة الدرجات وستظهر عبارة تفيد بحجب النتيجة لمراجعة القسم.
+            </p>
+
+            <div class="flex items-center gap-2">
+                <button type="submit" id="withholdSubmitBtn" class="flex-1 py-2.5 rounded-xl font-bold text-xs text-white bg-rose-600 hover:bg-rose-700 shadow transition">
+                    تأكيد حجب النتيجة
+                </button>
+                <button type="button" onclick="closeWithholdModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition">
+                    إلغاء
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة Modal لحجب درجات الطلبة المحددين دفعة واحدة -->
+<div id="bulkWithholdModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-right space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                🔒 حجب نتائج الطلبة المحددين
+            </h3>
+            <button type="button" onclick="document.getElementById('bulkWithholdModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        </div>
+
+        <div class="space-y-4">
+            <p class="text-xs text-slate-700 font-bold">
+                سيتم تطبيق الحجب على: <span id="bulkWithholdCount" class="text-rose-600 font-black"></span> طالب محدد.
+            </p>
+
+            <div class="space-y-1.5">
+                <label class="block text-[11px] font-bold text-slate-600">سبب الحجب:</label>
+                <select id="bulkWithheldReasonSelect" onchange="checkCustomReason(this, 'bulkCustomReasonInput')" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:outline-none">
+                    <option value="براءة ذمة مالية وأجور دراسية متبقية">أجور دراسية متبقية / قسط دراسي</option>
+                    <option value="نقص في الوثائق الرسمية والمستمسكات">نقص وثائق ومستمسكات رسمية</option>
+                    <option value="مطلوب للمكتبة المركزية">مطلوب للكتب والمكتبة المركزية</option>
+                    <option value="حجب بقرار إداري من عمادة الكلية">قرار إداري من العمادة</option>
+                    <option value="custom">سبب مخصص آخر...</option>
+                </select>
+                <input type="text" id="bulkCustomReasonInput" placeholder="اكتب السبب المخصص..." 
+                       class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold hidden mt-2 focus:outline-none">
+            </div>
+
+            <div class="flex items-center gap-2 pt-2">
+                <button type="button" onclick="confirmBulkWithhold()" class="flex-1 py-2.5 rounded-xl font-bold text-xs text-white bg-amber-600 hover:bg-amber-700 shadow transition">
+                    تأكيد حجب المحدد
+                </button>
+                <button type="button" onclick="document.getElementById('bulkWithholdModal').classList.add('hidden')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition">
+                    إلغاء
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة Modal لتأكيد حذف قيود الطلبة (فردي أو جماعي) -->
+<div id="deleteModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 text-center space-y-4">
+        <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl font-bold">
+            ⚠️
+        </div>
+        <div>
+            <h3 class="font-black text-slate-900 text-base">تأكيد حذف قيود الطلبة</h3>
+            <p class="text-xs text-slate-500 mt-1" id="deleteModalMessage">
+                هل أنت متأكد من حذف قيود الطلبة المحددين؟ سيتم حذف نتائجهم وإعادة احتساب تسلسلات المرحلة تلقائياً.
+            </p>
+        </div>
+        <div class="flex justify-center gap-2 pt-2">
+            <button type="button" onclick="document.getElementById('deleteModal').classList.add('hidden')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">إلغاء</button>
+            <button type="button" onclick="confirmBulkDeleteAction()" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow transition">نعم، تأكيد الحذف</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // الحصول على المعرفات المحددة حالياً
+    function getSelectedEnrollmentIds() {
+        const checkboxes = document.querySelectorAll('.student-checkbox:checked');
+        const ids = [];
+        checkboxes.forEach(cb => ids.push(cb.value));
+        return ids;
+    }
+
+    // تحديث حالة شريط الإجراءات والعدادات
+    function updateSelectionState() {
+        const selectedIds = getSelectedEnrollmentIds();
+        const count = selectedIds.length;
+        const total = document.querySelectorAll('.student-checkbox').length;
+        const bar = document.getElementById('bulkActionBar');
+        const badge = document.getElementById('selectedCountBadge');
+        const text = document.getElementById('selectedCountText');
+        const selectAllCb = document.getElementById('selectAllCheckbox');
+
+        if (count > 0) {
+            badge.innerText = count;
+            text.innerText = `تم تحديد ${count} طالب من أصل ${total}`;
+            bar.classList.remove('hidden');
+        } else {
+            bar.classList.add('hidden');
+        }
+
+        if (selectAllCb) {
+            selectAllCb.checked = (count === total && total > 0);
+            selectAllCb.indeterminate = (count > 0 && count < total);
+        }
+
+        // تمييز الصفوف المحددة بلون خفيف
+        document.querySelectorAll('.student-checkbox').forEach(cb => {
+            const row = document.getElementById('row_' + cb.value);
+            if (row) {
+                if (cb.checked) {
+                    row.classList.add('bg-blue-50/60');
+                } else {
+                    row.classList.remove('bg-blue-50/60');
+                }
+            }
+        });
+    }
+
+    // تحديد أو إلغاء تحديد الكل
+    function toggleSelectAll(selectAllInput) {
+        const checkboxes = document.querySelectorAll('.student-checkbox');
+        checkboxes.forEach(cb => {
+            // فقط الصفوف الظاهرة في البحث
+            const row = cb.closest('tr');
+            if (row && row.style.display !== 'none') {
+                cb.checked = selectAllInput.checked;
+            }
+        });
+        updateSelectionState();
+    }
+
+    // إلغاء تحديد كافة الطلبة
+    function clearAllSelections() {
+        document.querySelectorAll('.student-checkbox').forEach(cb => cb.checked = false);
+        const selectAllCb = document.getElementById('selectAllCheckbox');
+        if (selectAllCb) {
+            selectAllCb.checked = false;
+            selectAllCb.indeterminate = false;
+        }
+        updateSelectionState();
+    }
+
+    // تنفيذ الطباعة الجماعية للطلبة المحددين
+    function submitBatchPrint(layout) {
+        const ids = getSelectedEnrollmentIds();
+        if (ids.length === 0) {
+            alert('يرجى تحديد طالب واحد على الأقل للطباعة.');
+            return;
+        }
+        document.getElementById('bulkPrintLayout').value = layout;
+        document.getElementById('bulkPrintEnrollmentIds').value = ids.join(',');
+        document.getElementById('bulkPrintForm').submit();
+    }
+
+    // فتح نافذة حجب المحدد
+    function openBulkWithholdModal() {
+        const ids = getSelectedEnrollmentIds();
+        if (ids.length === 0) {
+            alert('يرجى تحديد طالب واحد على الأقل لحجب النتيجة.');
+            return;
+        }
+        document.getElementById('bulkWithholdCount').innerText = ids.length;
+        document.getElementById('bulkWithholdModal').classList.remove('hidden');
+    }
+
+    // تأكيد حجب المحدد
+    function confirmBulkWithhold() {
+        const ids = getSelectedEnrollmentIds();
+        let reason = document.getElementById('bulkWithheldReasonSelect').value;
+        if (reason === 'custom') {
+            reason = document.getElementById('bulkCustomReasonInput').value.trim() || 'قرار إداري';
+        }
+        document.getElementById('bulkFormAction').value = 'bulk_withhold';
+        document.getElementById('bulkFormEnrollmentIds').value = ids.join(',');
+        document.getElementById('bulkFormReason').value = reason;
+        document.getElementById('bulkActionForm').submit();
+    }
+
+    // فك الحجب عن الطلبة المحددين
+    function submitBulkUnwithhold() {
+        const ids = getSelectedEnrollmentIds();
+        if (ids.length === 0) {
+            alert('يرجى تحديد طالب واحد على الأقل لإلغاء الحجب.');
+            return;
+        }
+        if (confirm(`هل أنت متأكد من إلغاء الحجب عن ${ids.length} طالب محدد؟ ستصبح نتائجهم معلنة وقابلة للطباعة فوراً.`)) {
+            document.getElementById('bulkFormAction').value = 'bulk_unwithhold';
+            document.getElementById('bulkFormEnrollmentIds').value = ids.join(',');
+            document.getElementById('bulkActionForm').submit();
+        }
+    }
+
+    // حذف المحدد (فتح Modal التأكيد)
+    let pendingDeleteIds = [];
+    function openBulkDeleteModal() {
+        const ids = getSelectedEnrollmentIds();
+        if (ids.length === 0) {
+            alert('يرجى تحديد طالب واحد على الأقل للحذف.');
+            return;
+        }
+        pendingDeleteIds = ids;
+        document.getElementById('deleteModalMessage').innerText = `هل أنت متأكد من حذف قيود (${ids.length}) طالب محدد؟ سيتم حذف نتائجهم وسجلاتهم من هذه المرحلة نهائياً وإعادة احتساب تسلسلات المرحلة تلقائياً.`;
+        document.getElementById('deleteModal').classList.remove('hidden');
+    }
+
+    // حذف طالب فردي
+    function openSingleDeleteModal(id, studentName) {
+        pendingDeleteIds = [id];
+        document.getElementById('deleteModalMessage').innerText = `هل أنت متأكد من حذف قيد الطالب "${studentName}"؟ سيتم حذف درجاته وإعادة ترتيب تسلسلات المرحلة تلقائياً.`;
+        document.getElementById('deleteModal').classList.remove('hidden');
+    }
+
+    // تأكيد الحذف
+    function confirmBulkDeleteAction() {
+        if (pendingDeleteIds.length === 0) return;
+        document.getElementById('bulkFormAction').value = 'bulk_delete';
+        document.getElementById('bulkFormEnrollmentIds').value = pendingDeleteIds.join(',');
+        document.getElementById('bulkActionForm').submit();
+    }
+
+    // تصفية الجدول بالبحث السريع
+    function filterResultsTable(input) {
+        const query = input.value.trim().toLowerCase();
+        const rows = document.querySelectorAll('#resultsTable tbody .student-row');
+        rows.forEach(row => {
+            const name = (row.getAttribute('data-name') || '').toLowerCase();
+            const id = (row.getAttribute('data-id') || '').toLowerCase();
+            if (name.includes(query) || id.includes(query)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+
+    // فتح نافذة حجب الطالب الفردي
+    function openWithholdModal(enrollmentId, studentName, isWithheld, currentReason) {
+        const modal = document.getElementById('withholdModal');
+        const form = document.getElementById('withholdForm');
+        form.action = `/college/results/toggle-withhold/${enrollmentId}/`;
+        document.getElementById('withholdStudentName').innerText = studentName;
+        
+        const btn = document.getElementById('withholdSubmitBtn');
+        const reasonBox = document.getElementById('withholdReasonBox');
+        const title = document.getElementById('withholdModalTitle');
+        const desc = document.getElementById('withholdDesc');
+
+        if (isWithheld) {
+            title.innerText = '🔓 إلغاء حجب نتيجة الطالب';
+            btn.innerText = 'إلغاء الحجب وإتاحة النتيجة للطباعة';
+            btn.className = 'flex-1 py-2.5 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700 shadow transition';
+            reasonBox.style.display = 'none';
+            desc.innerText = 'هل أنت متأكد من إلغاء الحجب؟ ستصبح وثيقة النتيجة متاحة للطباعة والتسليم فوراً.';
+        } else {
+            title.innerText = '🔒 حجب نتيجة الطالب';
+            btn.innerText = 'تأكيد حجب النتيجة';
+            btn.className = 'flex-1 py-2.5 rounded-xl font-bold text-xs text-white bg-rose-600 hover:bg-rose-700 shadow transition';
+            reasonBox.style.display = 'block';
+            desc.innerText = '* عند حجب النتيجة، لن يتمكن الطالب من استلام بطاقة الدرجات وستظهر عبارة تفيد بحجب النتيجة.';
+        }
+
+        modal.classList.remove('hidden');
+    }
+
+    function closeWithholdModal() {
+        document.getElementById('withholdModal').classList.add('hidden');
+    }
+
+    function checkCustomReason(select, inputId) {
+        const customInput = document.getElementById(inputId);
+        if (select.value === 'custom') {
+            customInput.classList.remove('hidden');
+            customInput.required = true;
+        } else {
+            customInput.classList.add('hidden');
+            customInput.required = false;
+        }
+    }
+</script>
+{% endblock %}

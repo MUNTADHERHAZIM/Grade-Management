@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+
+{% block title %}تعديل بيانات كلية {{ college.name }} | مدير النظام{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- شريط العنوان والرجوع -->
+    <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <span class="p-2.5 rounded-2xl bg-brand-50 text-brand-700 text-2xl font-black shadow-sm border border-brand-200">
+                ✏️
+            </span>
+            <div>
+                <h1 class="text-xl md:text-2xl font-black text-slate-900">تعديل بيانات الكلية وقاعدة البيانات</h1>
+                <p class="text-xs text-slate-500 mt-0.5">تحديث معلومات الكلية، إعدادات الاتصال المعزول، وبيانات حساب المدير</p>
+            </div>
+        </div>
+        <a href="{% url 'superadmin_dashboard' %}" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-sm transition flex items-center gap-1.5">
+            <span>↩️</span>
+            <span>العودة للوحة الكليات</span>
+        </a>
+    </div>
+
+    <form method="POST" enctype="multipart/form-data" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-8">
+        {% csrf_token %}
+
+        <!-- القسم 1: بيانات الكلية الرسمية والهوية -->
+        <div>
+            <h2 class="text-sm font-black text-slate-900 mb-4 pb-2 border-b border-slate-100 flex items-center justify-between">
+                <span class="flex items-center gap-2">
+                    <span class="text-lg">🏛️</span>
+                    <span>بيانات الكلية الرسمية</span>
+                </span>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-bold">
+                    المعرّف: {{ college.code }}
+                </span>
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم الكلية الرسمي بالعربية <span class="text-red-500">*</span></label>
+                    <input type="text" name="name" value="{{ college.name }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الرمز البرمجي المعرّف (Code / Slug) <span class="text-red-500">*</span></label>
+                    <input type="text" name="code" value="{{ college.code }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    <span class="text-[10px] text-slate-400">رمز فريد بحروف إنجليزية يُستخدم لتمييز اتصال الكلية</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الجامعة / الجهة التابعة</label>
+                    <input type="text" name="university_name" value="{{ college.university_name }}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني للكلية</label>
+                    <input type="email" name="contact_email" value="{{ college.contact_email|default:'' }}" placeholder="info@college.edu.iq"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none" dir="ltr">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف الرسمي</label>
+                    <input type="text" name="phone_number" value="{{ college.phone_number|default:'' }}" placeholder="+964..."
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none" dir="ltr">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">العنوان الجغرافي للكلية</label>
+                    <input type="text" name="address" value="{{ college.address|default:'' }}" placeholder="مثال: البصرة - منطقة..."
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div class="md:col-span-2 p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center gap-4">
+                    {% if college.logo %}
+                    <img src="{{ college.logo.url }}" alt="شعار الكلية" class="w-12 h-12 object-contain rounded-lg border border-slate-200 bg-white p-1">
+                    {% endif %}
+                    <div class="flex-grow">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">تحديث شعار الكلية (Logo)</label>
+                        <input type="file" name="logo" accept="image/*" class="text-xs text-slate-600 file:mr-2 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- القسم 2: إعدادات قاعدة البيانات المعزولة -->
+        <div>
+            <h2 class="text-sm font-black text-slate-900 mb-4 pb-2 border-b border-slate-100 flex items-center justify-between">
+                <span class="flex items-center gap-2">
+                    <span class="text-lg">🗄️</span>
+                    <span>إعدادات الاتصال بقاعدة البيانات المعزولة</span>
+                </span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full {% if college.is_provisioned %}bg-emerald-50 text-emerald-700 border border-emerald-200{% else %}bg-amber-50 text-amber-700 border border-amber-200{% endif %}">
+                    {% if college.is_provisioned %}● متصلة ومجهزة{% else %}⚠️ غير مجهزة{% endif %}
+                </span>
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">محرك قاعدة البيانات</label>
+                    <select name="db_engine" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-brand-500 focus:outline-none bg-white">
+                        <option value="postgresql" {% if college.db_engine == 'postgresql' %}selected{% endif %}>PostgreSQL (Dedicated Database)</option>
+                        <option value="sqlite" {% if college.db_engine == 'sqlite' %}selected{% endif %}>SQLite (Isolated File Database)</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم قاعدة البيانات (DB Name) <span class="text-red-500">*</span></label>
+                    <input type="text" name="db_name" value="{{ college.db_name }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    <span class="text-[10px] text-slate-400">اسم قاعدة البيانات الفعلية على خادم PostgreSQL أو مسار ملف SQLite</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">المضيف (Host)</label>
+                    <input type="text" name="db_host" value="{{ college.db_host }}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">المنفذ (Port)</label>
+                    <input type="text" name="db_port" value="{{ college.db_port }}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم للقاعدة (User)</label>
+                    <input type="text" name="db_user" value="{{ college.db_user }}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">كلمة مرور قاعدة البيانات (Password)</label>
+                    <input type="password" name="db_password" value="{{ college.db_password }}" placeholder="••••••••"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+            </div>
+        </div>
+
+        <!-- القسم 3: حساب مدير الكلية الأكاديمي -->
+        <div>
+            <h2 class="text-sm font-black text-slate-900 mb-4 pb-2 border-b border-slate-100 flex items-center justify-between">
+                <span class="flex items-center gap-2">
+                    <span class="text-lg">👤</span>
+                    <span>بيانات حساب مدير الكلية (College Admin)</span>
+                </span>
+                {% if admin_user %}
+                <span class="text-[11px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full border border-brand-200">
+                    الحساب مفعل
+                </span>
+                {% endif %}
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل للمدير</label>
+                    <input type="text" name="admin_full_name" value="{{ admin_user.full_name|default:'' }}" placeholder="مثال: د. أحمد علي"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم للدخول <span class="text-red-500">*</span></label>
+                    <input type="text" name="admin_username" value="{{ admin_user.username|default:'' }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">
+                        تعيين كلمة مرور جديدة
+                        <span class="text-slate-400 font-normal text-[10px]">(اتركها فارغة إذا لم ترغب بتغييرها)</span>
+                    </label>
+                    <input type="text" name="new_admin_password" placeholder="اكتب كلمة مرور جديدة هنا..."
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+            </div>
+        </div>
+
+        <!-- أزرار الإجراءات -->
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+            <a href="{% url 'superadmin_dashboard' %}" class="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition">
+                إلغاء التعديل
+            </a>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-black text-xs shadow-md shadow-blue-500/20 transition flex items-center gap-1.5">
+                <span>💾</span>
+                <span>حفظ كافة التعديلات</span>
+            </button>
+        </div>
+    </form>
+
+</div>
+{% endblock %}
