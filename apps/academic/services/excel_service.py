@@ -267,6 +267,13 @@ def import_students_from_excel(file_obj, using=None):
                         break
         if not dept:
             dept = Department.objects.using(db).first()
+        if not dept:
+            new_code = (dept_code[:20].upper() if dept_code and dept_code.isascii() else "GEN")
+            new_name = dept_code if dept_code else "القسم العام"
+            dept, _ = Department.objects.using(db).get_or_create(
+                code=new_code,
+                defaults={'name': new_name}
+            )
 
         # تسامح مع نوع الدراسة (صباحي، صباحية، مسائي، مسائية)
         norm_study = normalize_arabic(study_type_text)
@@ -354,7 +361,7 @@ def import_students_from_excel(file_obj, using=None):
                     enr.save(using=db)
             existing_student.save(using=db)
         else:
-            Student.objects.using(db).create(
+            new_st = Student.objects.using(db).create(
                 student_id=student_id,
                 full_name=full_name,
                 gender=gender,
@@ -363,6 +370,17 @@ def import_students_from_excel(file_obj, using=None):
                 current_stage=stage,
                 status=student_status
             )
+            if stage:
+                cur_year = AcademicYear.objects.using(db).filter(is_current=True).first() or AcademicYear.objects.using(db).first()
+                first_sem = stage.semesters.using(db).first()
+                if cur_year:
+                    StudentEnrollment.objects.using(db).get_or_create(
+                        student=new_st,
+                        academic_year=cur_year,
+                        stage=stage,
+                        semester=first_sem,
+                        defaults={'study_type': study_type}
+                    )
 
         success_count += 1
 
