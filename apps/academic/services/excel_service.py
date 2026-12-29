@@ -337,12 +337,30 @@ def import_students_from_excel(file_obj, using=None):
             Semester.objects.using(db).get_or_create(stage=stage, term_type=Semester.TERM_FIRST, defaults={'name': 'الكورس الأول'})
             Semester.objects.using(db).get_or_create(stage=stage, term_type=Semester.TERM_SECOND, defaults={'name': 'الكورس الثاني'})
 
-        # منع التكرار: البحث بالرقم الجامعي أولاً، ثم بالاسم المطبّع
+        # منع التكرار بدون الكتابة فوق طالب آخر يشترك بنفس الرقم الجامعي في مرحلة مختلفة
         norm_full_name = normalize_arabic(full_name)
-        existing_student = Student.objects.using(db).filter(student_id=student_id).first()
+        existing_by_id = Student.objects.using(db).filter(student_id=student_id).first()
+        existing_student = None
+
+        if existing_by_id:
+            if normalize_arabic(existing_by_id.full_name) == norm_full_name:
+                existing_student = existing_by_id
+            else:
+                # رقم الطالب مستخدم لطالب آخر مختلف الاسم/المرحلة: لا نحذف أو نستبدل الطالب السابق
+                base_id = f"{student_id}-S{stage_num}"
+                candidate_id = base_id
+                suffix = 1
+                while Student.objects.using(db).filter(student_id=candidate_id).exists():
+                    suffix += 1
+                    candidate_id = f"{base_id}-{suffix}"
+                errors.append(
+                    f"الصف {row_idx}: الرقم الجامعي ({student_id}) مكرر لطالب آخر؛ تم استيراد '{full_name}' برقم مميز ({candidate_id}) لتجنب استبدال البيانات."
+                )
+                student_id = candidate_id
+
         if not existing_student:
             for s in Student.objects.using(db).filter(department=dept):
-                if normalize_arabic(s.full_name) == norm_full_name:
+                if normalize_arabic(s.full_name) == norm_full_name and (not stage or s.current_stage_id == stage.id):
                     existing_student = s
                     break
 

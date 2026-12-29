@@ -1019,6 +1019,9 @@ def student_result_card_view(request, enrollment_id):
 
     layout = request.GET.get('layout', 'twin_vertical') # 'twin_vertical', 'twin_horizontal', 'single'
     is_print = request.GET.get('print') == '1'
+    round_label = request.GET.get('round_label', '').strip()
+    show_rank = request.GET.get('show_rank', '1') != '0'
+    show_avg = request.GET.get('show_avg', '1') != '0'
 
     return render(request, 'academic/student_result_card.html', {
         'profile': profile,
@@ -1027,6 +1030,9 @@ def student_result_card_view(request, enrollment_id):
         'grades': grades,
         'layout': layout,
         'is_print': is_print,
+        'round_label': round_label,
+        'show_rank': show_rank,
+        'show_avg': show_avg,
     })
 
 # ==============================================================
