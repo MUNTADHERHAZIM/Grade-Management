@@ -1236,9 +1236,13 @@ def batch_print_results_view(request):
         elif result_status == 'WITHHELD':
             enrollments = enrollments.filter(is_withheld=True)
 
+    round_label = req_data.get('round_label', '').strip()
+    show_rank = req_data.get('show_rank', '1') != '0'
+    show_avg = req_data.get('show_avg', '1') != '0'
+
     items = []
     for enr in enrollments:
-        grades = enr.grades.using(db).select_related('subject').order_by('subject__order_index')
+        grades = enr.grades.using(db).filter(subject__stage=enr.stage).select_related('subject').order_by('subject__order_index')
         items.append({
             'enrollment': enr,
             'student': enr.student,
@@ -1252,6 +1256,9 @@ def batch_print_results_view(request):
         'semester': semester,
         'items': items,
         'layout': layout,
+        'round_label': round_label,
+        'show_rank': show_rank,
+        'show_avg': show_avg,
     })
 
 @login_required

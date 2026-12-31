@@ -12,6 +12,7 @@
             color: black;
             margin: 0;
             padding: 0;
+        }
         @media print {
             @page {
                 size: A4 portrait;
@@ -47,35 +48,57 @@
 <body class="p-3" onload="window.print()">
 
     <!-- شريط التحكم العلوي -->
-    <div class="fixed top-4 left-4 z-50 flex items-center flex-wrap gap-2 no-print bg-slate-900 text-white p-3 rounded-2xl shadow-2xl border border-slate-700">
-        <button onclick="window.print()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-1.5">
-            <span>🖨️ بدء الطباعة</span>
-        </button>
-        <button onclick="switchBatchLayout('twin_vertical')" 
-                class="px-3 py-2 {% if layout == 'twin_vertical' %}bg-blue-600 text-white{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300{% endif %} font-bold text-xs rounded-xl transition"
-                title="نسختين في ورقة واحدة (فوق وتحت) - مظهر عريض ومرتب جداً">
-            📑 نسختين عمودي (فوق وتحت)
-        </button>
-        <button onclick="switchBatchLayout('twin_horizontal')" 
-                class="px-3 py-2 {% if layout == 'twin_horizontal' or layout == 'twin' %}bg-blue-600 text-white{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300{% endif %} font-bold text-xs rounded-xl transition"
-                title="نسختين متجاورتين جنباً إلى جنب">
-            📑 نسختين أفقي (متجاورتين)
-        </button>
-        <button onclick="switchBatchLayout('single')" 
-                class="px-3 py-2 {% if layout == 'single' %}bg-blue-600 text-white{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300{% endif %} font-bold text-xs rounded-xl transition"
-                title="ورقة كاملة لطالب واحد">
-            📄 بطاقة مفردة A4
-        </button>
-        <button onclick="window.close()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl">
-            إغلاق
-        </button>
+    <div class="fixed top-4 left-4 right-4 z-50 flex items-center justify-between flex-wrap gap-2 no-print bg-slate-900 text-white p-3 rounded-2xl shadow-2xl border border-slate-700">
+        <div class="flex items-center flex-wrap gap-2">
+            <button onclick="window.print()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-1.5">
+                <span>🖨️ بدء الطباعة</span>
+            </button>
+            <button onclick="switchBatchLayout('twin_vertical')" 
+                    class="px-3 py-2 {% if layout == 'twin_vertical' %}bg-blue-600 text-white{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300{% endif %} font-bold text-xs rounded-xl transition"
+                    title="نسختين في ورقة واحدة (فوق وتحت) - مظهر عريض ومرتب جداً">
+                📑 نسختين عمودي (فوق وتحت)
+            </button>
+            <button onclick="switchBatchLayout('twin_horizontal')" 
+                    class="px-3 py-2 {% if layout == 'twin_horizontal' or layout == 'twin' %}bg-blue-600 text-white{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300{% endif %} font-bold text-xs rounded-xl transition"
+                    title="نسختين متجاورتين جنباً إلى جنب">
+                📑 نسختين أفقي (متجاورتين)
+            </button>
+            <button onclick="switchBatchLayout('single')" 
+                    class="px-3 py-2 {% if layout == 'single' %}bg-blue-600 text-white{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300{% endif %} font-bold text-xs rounded-xl transition"
+                    title="ورقة كاملة لطالب واحد">
+                📄 بطاقة مفردة A4
+            </button>
+        </div>
+
+        <div class="flex items-center flex-wrap gap-3 text-xs font-bold">
+            <select onchange="updateBatchParam('round_label', this.value)" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-bold focus:outline-none">
+                <option value="" {% if not round_label %}selected{% endif %}>الدور: تلقائي</option>
+                <option value="الدور الأول" {% if round_label == 'الدور الأول' %}selected{% endif %}>الدور الأول</option>
+                <option value="الدور الثاني" {% if round_label == 'الدور الثاني' %}selected{% endif %}>الدور الثاني</option>
+                <option value="الدور الثالث" {% if round_label == 'الدور الثالث' %}selected{% endif %}>الدور الثالث</option>
+            </select>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-200">
+                <input type="checkbox" {% if show_rank %}checked{% endif %} onchange="updateBatchParam('show_rank', this.checked ? '1' : '0')" class="rounded">
+                <span>الترتيب على المرحلة</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-200">
+                <input type="checkbox" {% if show_avg %}checked{% endif %} onchange="updateBatchParam('show_avg', this.checked ? '1' : '0')" class="rounded">
+                <span>المعدل العام</span>
+            </label>
+            <button onclick="window.close()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl">
+                إغلاق
+            </button>
+        </div>
     </div>
 
     <script>
-        function switchBatchLayout(layout) {
+        function updateBatchParam(key, value) {
             const url = new URL(window.location.href);
-            url.searchParams.set('layout', layout);
+            url.searchParams.set(key, value);
             window.location.href = url.toString();
+        }
+        function switchBatchLayout(layout) {
+            updateBatchParam('layout', layout);
         }
     </script>
 
@@ -106,7 +129,7 @@
                 </div>
 
                 <div class="text-center font-black text-sm my-4 border-y-2 border-black py-2 bg-slate-100">
-                    وثيقة إعلان نتيجة {{ item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }}
+                    وثيقة إعلان نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }}
                 </div>
 
                 <div class="flex items-center justify-between border-2 border-black p-3 mb-5 bg-slate-50">
@@ -152,20 +175,24 @@
                 <div class="border-2 border-black p-4 space-y-2 mb-6 bg-slate-50">
                     <div class="flex justify-between border-b border-black pb-1.5 text-sm">
                         <span>النتيجة النهائية:</span>
-                        <span class="font-black">{% if 'ناجح' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</span>
+                        <span class="font-black">{% if 'ناجح' in item.enrollment.remarks or 'منجز' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</span>
                     </div>
-                    <div class="flex justify-between border-b border-black pb-1.5 text-sm">
+                    <div class="flex justify-between {% if show_rank or show_avg %}border-b border-black pb-1.5{% endif %} text-sm">
                         <span>تقدير المرحلة:</span>
                         <span class="font-black">{{ item.enrollment.appreciation|default:"-" }}</span>
                     </div>
-                    <div class="flex justify-between border-b border-black pb-1.5 text-sm">
+                    {% if show_rank %}
+                    <div class="flex justify-between {% if show_avg %}border-b border-black pb-1.5{% endif %} text-sm">
                         <span>الترتيب على المرحلة:</span>
                         <span class="font-black">{{ item.enrollment.stage_rank|default:"-" }}</span>
                     </div>
+                    {% endif %}
+                    {% if show_avg %}
                     <div class="flex justify-between text-sm">
                         <span>المعدل العام الموزون:</span>
                         <span class="font-black font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</span>
                     </div>
+                    {% endif %}
                 </div>
 
                 <div class="flex justify-between items-end pt-4 text-xs font-bold border-t-2 border-black">
@@ -173,12 +200,8 @@
                         <p>* تعني الاستفادة من درجات القرار الوزاري</p>
                     </div>
                     <div class="text-center">
-                        <p class="mb-10">رئيس القسم</p>
-                        <p class="border-t border-black pt-1">{{ item.enrollment.stage.program.department.head_of_department }}</p>
-                    </div>
-                    <div class="text-center">
-                        <p class="mb-10">عميد الكلية</p>
-                        <p class="border-t border-black pt-1">{{ profile.dean_name }}</p>
+                        <p class="mb-10">رئيس اللجنة الامتحانية</p>
+                        <p class="border-t border-black pt-1">{{ profile.exam_committee_head }}</p>
                     </div>
                 </div>
             </div>
@@ -201,7 +224,7 @@
                         </div>
                         <div class="text-center">
                             <p class="font-black text-sm">{{ profile.college_name }}</p>
-                            <p class="text-xs font-bold">وثيقة إعلان نتيجة {{ item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }}</p>
+                            <p class="text-xs font-bold">وثيقة إعلان نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }}</p>
                         </div>
                         <div class="text-left text-[10px]">
                             <p>قسم: {{ item.enrollment.stage.program.department.name }}</p>
@@ -244,17 +267,17 @@
                 </div>
 
                 <div>
-                    <div class="grid grid-cols-4 gap-2 border border-black p-1.5 mb-2 bg-slate-50 text-[10px] text-center">
-                        <div>النتيجة: <strong>{% if 'ناجح' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</strong></div>
+                    <div class="grid {% if show_rank and show_avg %}grid-cols-4{% elif show_rank or show_avg %}grid-cols-3{% else %}grid-cols-2{% endif %} gap-2 border border-black p-1.5 mb-2 bg-slate-50 text-[10px] text-center">
+                        <div>النتيجة: <strong>{% if 'ناجح' in item.enrollment.remarks or 'منجز' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</strong></div>
                         <div>التقدير: <strong>{{ item.enrollment.appreciation|default:"-" }}</strong></div>
-                        <div>الترتيب: <strong>{{ item.enrollment.stage_rank|default:"-" }}</strong></div>
-                        <div>المعدل: <strong class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</strong></div>
+                        {% if show_rank %}<div>الترتيب: <strong>{{ item.enrollment.stage_rank|default:"-" }}</strong></div>{% endif %}
+                        {% if show_avg %}<div>المعدل: <strong class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</strong></div>{% endif %}
                     </div>
                     <div class="flex justify-between items-end pt-1 text-[9px]">
                         <div>* قرار وزاري</div>
                         <div class="text-center">
-                            <span class="block mb-4">رئيس القسم</span>
-                            <span class="border-t border-black pt-0.5">{{ item.enrollment.stage.program.department.head_of_department }}</span>
+                            <span class="block mb-4">رئيس اللجنة الامتحانية</span>
+                            <span class="border-t border-black pt-0.5">{{ profile.exam_committee_head }}</span>
                         </div>
                     </div>
                 </div>
@@ -280,7 +303,7 @@
                         </div>
                         <div class="text-center">
                             <p class="font-black text-sm">{{ profile.college_name }}</p>
-                            <p class="text-xs font-bold">وثيقة إعلان نتيجة {{ item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }} (نسخة الحفظ)</p>
+                            <p class="text-xs font-bold">وثيقة إعلان نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }} (نسخة الحفظ)</p>
                         </div>
                         <div class="text-left text-[10px]">
                             <p>قسم: {{ item.enrollment.stage.program.department.name }}</p>
@@ -323,17 +346,17 @@
                 </div>
 
                 <div>
-                    <div class="grid grid-cols-4 gap-2 border border-black p-1.5 mb-2 bg-slate-50 text-[10px] text-center">
-                        <div>النتيجة: <strong>{% if 'ناجح' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</strong></div>
+                    <div class="grid {% if show_rank and show_avg %}grid-cols-4{% elif show_rank or show_avg %}grid-cols-3{% else %}grid-cols-2{% endif %} gap-2 border border-black p-1.5 mb-2 bg-slate-50 text-[10px] text-center">
+                        <div>النتيجة: <strong>{% if 'ناجح' in item.enrollment.remarks or 'منجز' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</strong></div>
                         <div>التقدير: <strong>{{ item.enrollment.appreciation|default:"-" }}</strong></div>
-                        <div>الترتيب: <strong>{{ item.enrollment.stage_rank|default:"-" }}</strong></div>
-                        <div>المعدل: <strong class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</strong></div>
+                        {% if show_rank %}<div>الترتيب: <strong>{{ item.enrollment.stage_rank|default:"-" }}</strong></div>{% endif %}
+                        {% if show_avg %}<div>المعدل: <strong class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</strong></div>{% endif %}
                     </div>
                     <div class="flex justify-between items-end pt-1 text-[9px]">
                         <div>* قرار وزاري</div>
                         <div class="text-center">
-                            <span class="block mb-4">رئيس القسم</span>
-                            <span class="border-t border-black pt-0.5">{{ item.enrollment.stage.program.department.head_of_department }}</span>
+                            <span class="block mb-4">رئيس اللجنة الامتحانية</span>
+                            <span class="border-t border-black pt-0.5">{{ profile.exam_committee_head }}</span>
                         </div>
                     </div>
                 </div>
@@ -365,7 +388,7 @@
                     </div>
 
                     <div class="text-center font-black text-xs my-2 border-y border-black py-1 bg-slate-50">
-                        نتيجة {{ item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }}
+                        نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }}
                     </div>
 
                     <div class="flex items-center justify-between border border-black p-1.5 mb-3 bg-slate-50 text-xs">
@@ -408,20 +431,24 @@
                     <div class="border border-black p-2 space-y-1 mb-4 bg-slate-50 text-[11px]">
                         <div class="flex justify-between border-b border-slate-300 pb-0.5">
                             <span>النتيجة :</span>
-                            <span class="font-black">{% if 'ناجح' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</span>
+                            <span class="font-black">{% if 'ناجح' in item.enrollment.remarks or 'منجز' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</span>
                         </div>
-                        <div class="flex justify-between border-b border-slate-300 pb-0.5">
+                        <div class="flex justify-between {% if show_rank or show_avg %}border-b border-slate-300 pb-0.5{% endif %}">
                             <span>تقدير المرحلة :</span>
                             <span>{{ item.enrollment.appreciation|default:"-" }}</span>
                         </div>
-                        <div class="flex justify-between border-b border-slate-300 pb-0.5">
+                        {% if show_rank %}
+                        <div class="flex justify-between {% if show_avg %}border-b border-slate-300 pb-0.5{% endif %}">
                             <span>الترتيب على المرحلة:</span>
                             <span>{{ item.enrollment.stage_rank|default:"-" }}</span>
                         </div>
+                        {% endif %}
+                        {% if show_avg %}
                         <div class="flex justify-between">
                             <span>المعدل العام:</span>
                             <span class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</span>
                         </div>
+                        {% endif %}
                     </div>
 
                     <div class="flex justify-between items-end pt-1 text-[10px] font-bold">
@@ -429,8 +456,8 @@
                             <p>* قرار وزاري</p>
                         </div>
                         <div class="text-center">
-                            <p class="mb-6">رئيس القسم</p>
-                            <p class="border-t border-black pt-0.5">{{ item.enrollment.stage.program.department.head_of_department }}</p>
+                            <p class="mb-6">رئيس اللجنة الامتحانية</p>
+                            <p class="border-t border-black pt-0.5">{{ profile.exam_committee_head }}</p>
                         </div>
                     </div>
                 </div>
@@ -456,7 +483,7 @@
                     </div>
 
                     <div class="text-center font-black text-xs my-2 border-y border-black py-1 bg-slate-50">
-                        نتيجة {{ item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }} (نسخة الحفظ)
+                        نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }} (نسخة الحفظ)
                     </div>
 
                     <div class="flex items-center justify-between border border-black p-1.5 mb-3 bg-slate-50 text-xs">
@@ -499,20 +526,24 @@
                     <div class="border border-black p-2 space-y-1 mb-4 bg-slate-50 text-[11px]">
                         <div class="flex justify-between border-b border-slate-300 pb-0.5">
                             <span>النتيجة :</span>
-                            <span class="font-black">{% if 'ناجح' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</span>
+                            <span class="font-black">{% if 'ناجح' in item.enrollment.remarks or 'منجز' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</span>
                         </div>
-                        <div class="flex justify-between border-b border-slate-300 pb-0.5">
+                        <div class="flex justify-between {% if show_rank or show_avg %}border-b border-slate-300 pb-0.5{% endif %}">
                             <span>تقدير المرحلة :</span>
                             <span>{{ item.enrollment.appreciation|default:"-" }}</span>
                         </div>
-                        <div class="flex justify-between border-b border-slate-300 pb-0.5">
+                        {% if show_rank %}
+                        <div class="flex justify-between {% if show_avg %}border-b border-slate-300 pb-0.5{% endif %}">
                             <span>الترتيب على المرحلة:</span>
                             <span>{{ item.enrollment.stage_rank|default:"-" }}</span>
                         </div>
+                        {% endif %}
+                        {% if show_avg %}
                         <div class="flex justify-between">
                             <span>المعدل العام:</span>
                             <span class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</span>
                         </div>
+                        {% endif %}
                     </div>
 
                     <div class="flex justify-between items-end pt-1 text-[10px] font-bold">
@@ -520,8 +551,8 @@
                             <p>* قرار وزاري</p>
                         </div>
                         <div class="text-center">
-                            <p class="mb-6">رئيس القسم</p>
-                            <p class="border-t border-black pt-0.5">{{ item.enrollment.stage.program.department.head_of_department }}</p>
+                            <p class="mb-6">رئيس اللجنة الامتحانية</p>
+                            <p class="border-t border-black pt-0.5">{{ profile.exam_committee_head }}</p>
                         </div>
                     </div>
                 </div>
