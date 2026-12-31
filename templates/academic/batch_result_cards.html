@@ -45,7 +45,7 @@
         }
     </style>
 </head>
-<body class="p-3" onload="window.print()">
+<body class="p-3">
 
     <!-- شريط التحكم العلوي -->
     <div class="fixed top-4 left-4 right-4 z-50 flex items-center justify-between flex-wrap gap-2 no-print bg-slate-900 text-white p-3 rounded-2xl shadow-2xl border border-slate-700">
@@ -71,18 +71,18 @@
         </div>
 
         <div class="flex items-center flex-wrap gap-3 text-xs font-bold">
-            <select onchange="updateBatchParam('round_label', this.value)" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-bold focus:outline-none">
+            <select id="batchRoundSelect" onchange="applyBatchOptions()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-bold focus:outline-none">
                 <option value="" {% if not round_label %}selected{% endif %}>الدور: تلقائي</option>
                 <option value="الدور الأول" {% if round_label == 'الدور الأول' %}selected{% endif %}>الدور الأول</option>
                 <option value="الدور الثاني" {% if round_label == 'الدور الثاني' %}selected{% endif %}>الدور الثاني</option>
                 <option value="الدور الثالث" {% if round_label == 'الدور الثالث' %}selected{% endif %}>الدور الثالث</option>
             </select>
             <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-200">
-                <input type="checkbox" {% if show_rank %}checked{% endif %} onchange="updateBatchParam('show_rank', this.checked ? '1' : '0')" class="rounded">
+                <input type="checkbox" id="batchShowRank" {% if show_rank %}checked{% endif %} onchange="applyBatchOptions()" class="rounded">
                 <span>الترتيب على المرحلة</span>
             </label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-200">
-                <input type="checkbox" {% if show_avg %}checked{% endif %} onchange="updateBatchParam('show_avg', this.checked ? '1' : '0')" class="rounded">
+                <input type="checkbox" id="batchShowAvg" {% if show_avg %}checked{% endif %} onchange="applyBatchOptions()" class="rounded">
                 <span>المعدل العام</span>
             </label>
             <button onclick="window.close()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl">
@@ -92,13 +92,46 @@
     </div>
 
     <script>
-        function updateBatchParam(key, value) {
+        function applyBatchOptions() {
+            const roundVal = document.getElementById('batchRoundSelect').value;
+            const showRank = document.getElementById('batchShowRank').checked;
+            const showAvg = document.getElementById('batchShowAvg').checked;
+
+            // تحديث عنوان الدور فوراً في جميع البطاقات
+            document.querySelectorAll('.js-round-label').forEach(el => {
+                el.textContent = roundVal || el.getAttribute('data-default') || 'العام الدراسي';
+            });
+
+            // إظهار / إخفاء الترتيب على المرحلة فوراً
+            document.querySelectorAll('.js-rank-row').forEach(el => {
+                el.style.display = showRank ? '' : 'none';
+            });
+
+            // إظهار / إخفاء المعدل العام فوراً
+            document.querySelectorAll('.js-avg-row').forEach(el => {
+                el.style.display = showAvg ? '' : 'none';
+            });
+
+            // تحديث رابط الصفحة لحفظ الاختيارات عند تبديل النمط
             const url = new URL(window.location.href);
-            url.searchParams.set(key, value);
-            window.location.href = url.toString();
+            if (roundVal) url.searchParams.set('round_label', roundVal);
+            else url.searchParams.delete('round_label');
+            url.searchParams.set('show_rank', showRank ? '1' : '0');
+            url.searchParams.set('show_avg', showAvg ? '1' : '0');
+            window.history.replaceState({}, '', url.toString());
         }
+
         function switchBatchLayout(layout) {
-            updateBatchParam('layout', layout);
+            const url = new URL(window.location.href);
+            url.searchParams.set('layout', layout);
+            const roundVal = document.getElementById('batchRoundSelect').value;
+            const showRank = document.getElementById('batchShowRank').checked;
+            const showAvg = document.getElementById('batchShowAvg').checked;
+            if (roundVal) url.searchParams.set('round_label', roundVal);
+            else url.searchParams.delete('round_label');
+            url.searchParams.set('show_rank', showRank ? '1' : '0');
+            url.searchParams.set('show_avg', showAvg ? '1' : '0');
+            window.location.href = url.toString();
         }
     </script>
 
@@ -129,7 +162,7 @@
                 </div>
 
                 <div class="text-center font-black text-sm my-4 border-y-2 border-black py-2 bg-slate-100">
-                    وثيقة إعلان نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }}
+                    وثيقة إعلان نتيجة <span class="js-round-label" data-default="{{ item.enrollment.remarks|default:'العام الدراسي' }}">{{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }}</span> {{ item.enrollment.academic_year.name }}
                 </div>
 
                 <div class="flex items-center justify-between border-2 border-black p-3 mb-5 bg-slate-50">
@@ -181,18 +214,14 @@
                         <span>تقدير المرحلة:</span>
                         <span class="font-black">{{ item.enrollment.appreciation|default:"-" }}</span>
                     </div>
-                    {% if show_rank %}
-                    <div class="flex justify-between {% if show_avg %}border-b border-black pb-1.5{% endif %} text-sm">
+                    <div class="flex justify-between {% if show_rank or show_avg %}border-b border-black pb-1.5{% endif %} text-sm js-rank-row" {% if not show_rank %}style="display:none"{% endif %}>
                         <span>الترتيب على المرحلة:</span>
                         <span class="font-black">{{ item.enrollment.stage_rank|default:"-" }}</span>
                     </div>
-                    {% endif %}
-                    {% if show_avg %}
-                    <div class="flex justify-between text-sm">
+                    <div class="flex justify-between text-sm js-avg-row" {% if not show_avg %}style="display:none"{% endif %}>
                         <span>المعدل العام الموزون:</span>
                         <span class="font-black font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</span>
                     </div>
-                    {% endif %}
                 </div>
 
                 <div class="flex justify-between items-end pt-4 text-xs font-bold border-t-2 border-black">
@@ -224,7 +253,7 @@
                         </div>
                         <div class="text-center">
                             <p class="font-black text-sm">{{ profile.college_name }}</p>
-                            <p class="text-xs font-bold">وثيقة إعلان نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }}</p>
+                            <p class="text-xs font-bold">وثيقة إعلان نتيجة <span class="js-round-label" data-default="{{ item.enrollment.remarks|default:'العام الدراسي' }}">{{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }}</span> {{ item.enrollment.academic_year.name }}</p>
                         </div>
                         <div class="text-left text-[10px]">
                             <p>قسم: {{ item.enrollment.stage.program.department.name }}</p>
@@ -267,11 +296,11 @@
                 </div>
 
                 <div>
-                    <div class="grid {% if show_rank and show_avg %}grid-cols-4{% elif show_rank or show_avg %}grid-cols-3{% else %}grid-cols-2{% endif %} gap-2 border border-black p-1.5 mb-2 bg-slate-50 text-[10px] text-center">
+                    <div class="flex flex-wrap justify-around gap-2 border border-black p-1.5 mb-2 bg-slate-50 text-[10px] text-center">
                         <div>النتيجة: <strong>{% if 'ناجح' in item.enrollment.remarks or 'منجز' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</strong></div>
                         <div>التقدير: <strong>{{ item.enrollment.appreciation|default:"-" }}</strong></div>
-                        {% if show_rank %}<div>الترتيب: <strong>{{ item.enrollment.stage_rank|default:"-" }}</strong></div>{% endif %}
-                        {% if show_avg %}<div>المعدل: <strong class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</strong></div>{% endif %}
+                        <div class="js-rank-row" {% if not show_rank %}style="display:none"{% endif %}>الترتيب: <strong>{{ item.enrollment.stage_rank|default:"-" }}</strong></div>
+                        <div class="js-avg-row" {% if not show_avg %}style="display:none"{% endif %}>المعدل: <strong class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</strong></div>
                     </div>
                     <div class="flex justify-between items-end pt-1 text-[9px]">
                         <div>* قرار وزاري</div>
@@ -303,7 +332,7 @@
                         </div>
                         <div class="text-center">
                             <p class="font-black text-sm">{{ profile.college_name }}</p>
-                            <p class="text-xs font-bold">وثيقة إعلان نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }} (نسخة الحفظ)</p>
+                            <p class="text-xs font-bold">وثيقة إعلان نتيجة <span class="js-round-label" data-default="{{ item.enrollment.remarks|default:'العام الدراسي' }}">{{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }}</span> {{ item.enrollment.academic_year.name }} (نسخة الحفظ)</p>
                         </div>
                         <div class="text-left text-[10px]">
                             <p>قسم: {{ item.enrollment.stage.program.department.name }}</p>
@@ -346,11 +375,11 @@
                 </div>
 
                 <div>
-                    <div class="grid {% if show_rank and show_avg %}grid-cols-4{% elif show_rank or show_avg %}grid-cols-3{% else %}grid-cols-2{% endif %} gap-2 border border-black p-1.5 mb-2 bg-slate-50 text-[10px] text-center">
+                    <div class="flex flex-wrap justify-around gap-2 border border-black p-1.5 mb-2 bg-slate-50 text-[10px] text-center">
                         <div>النتيجة: <strong>{% if 'ناجح' in item.enrollment.remarks or 'منجز' in item.enrollment.remarks %}ناجح{% else %}راسب{% endif %}</strong></div>
                         <div>التقدير: <strong>{{ item.enrollment.appreciation|default:"-" }}</strong></div>
-                        {% if show_rank %}<div>الترتيب: <strong>{{ item.enrollment.stage_rank|default:"-" }}</strong></div>{% endif %}
-                        {% if show_avg %}<div>المعدل: <strong class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</strong></div>{% endif %}
+                        <div class="js-rank-row" {% if not show_rank %}style="display:none"{% endif %}>الترتيب: <strong>{{ item.enrollment.stage_rank|default:"-" }}</strong></div>
+                        <div class="js-avg-row" {% if not show_avg %}style="display:none"{% endif %}>المعدل: <strong class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</strong></div>
                     </div>
                     <div class="flex justify-between items-end pt-1 text-[9px]">
                         <div>* قرار وزاري</div>
@@ -388,7 +417,7 @@
                     </div>
 
                     <div class="text-center font-black text-xs my-2 border-y border-black py-1 bg-slate-50">
-                        نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }}
+                        نتيجة <span class="js-round-label" data-default="{{ item.enrollment.remarks|default:'العام الدراسي' }}">{{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }}</span> {{ item.enrollment.academic_year.name }}
                     </div>
 
                     <div class="flex items-center justify-between border border-black p-1.5 mb-3 bg-slate-50 text-xs">
@@ -437,18 +466,14 @@
                             <span>تقدير المرحلة :</span>
                             <span>{{ item.enrollment.appreciation|default:"-" }}</span>
                         </div>
-                        {% if show_rank %}
-                        <div class="flex justify-between {% if show_avg %}border-b border-slate-300 pb-0.5{% endif %}">
+                        <div class="flex justify-between border-b border-slate-300 pb-0.5 js-rank-row" {% if not show_rank %}style="display:none"{% endif %}>
                             <span>الترتيب على المرحلة:</span>
                             <span>{{ item.enrollment.stage_rank|default:"-" }}</span>
                         </div>
-                        {% endif %}
-                        {% if show_avg %}
-                        <div class="flex justify-between">
+                        <div class="flex justify-between js-avg-row" {% if not show_avg %}style="display:none"{% endif %}>
                             <span>المعدل العام:</span>
                             <span class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</span>
                         </div>
-                        {% endif %}
                     </div>
 
                     <div class="flex justify-between items-end pt-1 text-[10px] font-bold">
@@ -483,7 +508,7 @@
                     </div>
 
                     <div class="text-center font-black text-xs my-2 border-y border-black py-1 bg-slate-50">
-                        نتيجة {{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }} {{ item.enrollment.academic_year.name }} (نسخة الحفظ)
+                        نتيجة <span class="js-round-label" data-default="{{ item.enrollment.remarks|default:'العام الدراسي' }}">{{ round_label|default:item.enrollment.remarks|default:"العام الدراسي" }}</span> {{ item.enrollment.academic_year.name }} (نسخة الحفظ)
                     </div>
 
                     <div class="flex items-center justify-between border border-black p-1.5 mb-3 bg-slate-50 text-xs">
@@ -532,18 +557,14 @@
                             <span>تقدير المرحلة :</span>
                             <span>{{ item.enrollment.appreciation|default:"-" }}</span>
                         </div>
-                        {% if show_rank %}
-                        <div class="flex justify-between {% if show_avg %}border-b border-slate-300 pb-0.5{% endif %}">
+                        <div class="flex justify-between border-b border-slate-300 pb-0.5 js-rank-row" {% if not show_rank %}style="display:none"{% endif %}>
                             <span>الترتيب على المرحلة:</span>
                             <span>{{ item.enrollment.stage_rank|default:"-" }}</span>
                         </div>
-                        {% endif %}
-                        {% if show_avg %}
-                        <div class="flex justify-between">
+                        <div class="flex justify-between js-avg-row" {% if not show_avg %}style="display:none"{% endif %}>
                             <span>المعدل العام:</span>
                             <span class="font-mono">{{ item.enrollment.calculated_average|floatformat:3 }}</span>
                         </div>
-                        {% endif %}
                     </div>
 
                     <div class="flex justify-between items-end pt-1 text-[10px] font-bold">
